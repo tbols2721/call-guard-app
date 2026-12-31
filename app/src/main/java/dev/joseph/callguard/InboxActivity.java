@@ -289,6 +289,20 @@ abstract class InboxActivity extends OwnerActivity {
                     showNotice(item, id);
                 }
             } else ui.text(page, item.data.optString("body"), 18);
+            if ("BLOCKED".equals(section)
+                    && MessageStore.canKeepFilteredSms(item.state, item.publicUri, item.data)) {
+                ui.text(
+                        page,
+                        "Keep this one SMS locally. Blocking rules stay unchanged. Nothing is sent"
+                                + " or copied to Android's shared inbox.",
+                        14);
+                ui.button(
+                        page,
+                        "Keep this SMS in Private history",
+                        () -> requirePin(
+                                "Keep this SMS in Private history?",
+                                () -> keepFilteredSms(id)));
+            }
             ui.button(
                     page,
                     "View conversation",
@@ -309,6 +323,23 @@ abstract class InboxActivity extends OwnerActivity {
             ui.button(page, "Back to messages", this::list);
         } catch (Exception e) {
             ui.note("Unable to open this message.");
+        }
+    }
+
+    private void keepFilteredSms(String id) {
+        // The fresh PIN prompt already verified the owner is still in the foreground.
+        try {
+            if (!MessageStore.get(this).keepFilteredSmsPrivately(id)) {
+                list();
+                ui.note("Message changed. Reopen the folder.");
+                return;
+            }
+            section = "PRIVATE";
+            thread = null;
+            offset = 0;
+            detail(id);
+        } catch (RuntimeException e) {
+            ui.note("Could not update message history.");
         }
     }
 

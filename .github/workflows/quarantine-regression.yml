@@ -1,0 +1,74 @@
+name: Filtered SMS recovery checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/main/java/dev/joseph/callguard/MessageStore.java'
+      - 'app/src/main/java/dev/joseph/callguard/InboxActivity.java'
+      - 'app/src/main/java/dev/joseph/callguard/SmsTransport.java'
+      - 'app/src/test/java/dev/joseph/callguard/QuarantineReleaseTest.java'
+      - 'app/src/androidTest/java/dev/joseph/callguard/DeviceChecks.java'
+      - '.github/workflows/quarantine-regression.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install official Android SDK build components
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Compile and run Android unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Stage exact test APKs
+        run: |
+          mkdir -p "$RUNNER_TEMP/quarantine-apks"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/quarantine-apks/"
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/quarantine-apks/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quarantine-test-apks
+          path: ${{ runner.temp }}/quarantine-apks
+          if-no-files-found: error
+          retention-days: 3
+  device:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: quarantine-test-apks
+          path: ${{ runner.temp }}/quarantine-apks
+      - name: Enable emulator acceleration for the disposable runner
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Exercise actual encrypted history and PIN-protected recovery on fresh AOSP emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -no-metrics
+          script: >-
+            bash -e -o pipefail -c 'export ANDROID_SERIAL=emulator-5554;
+            adb shell input keyevent 82;
+            adb install "$RUNNER_TEMP/quarantine-apks/app-debug.apk";
+            adb install "$RUNNER_TEMP/quarantine-apks/app-debug-androidTest.apk";
+            adb shell cmd role add-role-holder android.app.role.SMS dev.joseph.callguard.preview;
+            adb shell am instrument -w -e phase quarantine-release dev.joseph.callguard.preview.test/dev.joseph.callguard.DeviceChecks | tee "$RUNNER_TEMP/quarantine-result.log";
+            grep -F "result=PASS quarantine-release" "$RUNNER_TEMP/quarantine-result.log";
+            grep -F "INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/quarantine-result.log"'

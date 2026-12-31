@@ -81,6 +81,9 @@ public final class DeviceChecks extends Instrumentation {
                 case "sms-storage":
                     smsStorage();
                     break;
+                case "quarantine-release":
+                    quarantineRelease();
+                    break;
                 case "received":
                     received("CallGuard device " + (smsRun.isEmpty() ? "" : smsRun + " "));
                     break;
@@ -239,30 +242,141 @@ public final class DeviceChecks extends Instrumentation {
         String[] numbers = {PRIVATE, FILTERED, "+12025550103"};
         String[] folders = {"PRIVATE", "BLOCKED", "SHARED"};
         for (int i = 0; i < numbers.length; i++) {
-            byte[] body = ("CallGuard fixture " + folders[i]).getBytes(StandardCharsets.UTF_16BE);
-            java.io.ByteArrayOutputStream pdu = new java.io.ByteArrayOutputStream();
-            pdu.write(0); // No service-centre address.
-            pdu.write(4); // SMS-DELIVER.
-            String digits = numbers[i].substring(1);
-            pdu.write(digits.length());
-            pdu.write(0x91); // International address.
-            for (int n = 0; n < digits.length(); n += 2) {
-                int lo = digits.charAt(n) - '0';
-                int hi = n + 1 < digits.length() ? digits.charAt(n + 1) - '0' : 15;
-                pdu.write(lo | (hi << 4));
-            }
-            pdu.write(0); // Ordinary SMS protocol.
-            pdu.write(8); // UCS-2.
-            pdu.write(new byte[] {0x62, 0x11, 0x52, 0x21, 0, 0, 0}); // Fixed synthetic timestamp.
-            pdu.write(body.length);
-            pdu.write(body);
-            Intent fixture = new Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION);
-            fixture.putExtra("format", "3gpp");
-            fixture.putExtra("pdus", new Object[] {pdu.toByteArray()});
+            Intent fixture = fixtureSms(numbers[i], "CallGuard fixture " + folders[i]);
             SmsTransport.receive(context, fixture);
             SmsTransport.receive(context, fixture);
         }
         received("CallGuard fixture ");
+    }
+
+    private static Intent fixtureSms(String number, String content) throws Exception {
+        byte[] body = content.getBytes(StandardCharsets.UTF_16BE);
+        java.io.ByteArrayOutputStream pdu = new java.io.ByteArrayOutputStream();
+        pdu.write(0); // No service-centre address.
+        pdu.write(4); // SMS-DELIVER.
+        String digits = number.substring(1);
+        pdu.write(digits.length());
+        pdu.write(0x91); // International address.
+        for (int n = 0; n < digits.length(); n += 2) {
+            int lo = digits.charAt(n) - '0';
+            int hi = n + 1 < digits.length() ? digits.charAt(n + 1) - '0' : 15;
+            pdu.write(lo | (hi << 4));
+        }
+        pdu.write(0); // Ordinary SMS protocol.
+        pdu.write(8); // UCS-2.
+        pdu.write(new byte[] {0x62, 0x11, 0x52, 0x21, 0, 0, 0}); // Fixed synthetic timestamp.
+        pdu.write(body.length);
+        pdu.write(body);
+        Intent fixture = new Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION);
+        fixture.putExtra("format", "3gpp");
+        fixture.putExtra("pdus", new Object[] {pdu.toByteArray()});
+        return fixture;
+    }
+
+    private void quarantineRelease() throws Exception {
+        // Stand-alone acceptance phase for a clean disposable emulator, never a user phone.
+        PinStore pinStore = new PinStore(context);
+        require(!pinStore.configured() && rules.load().isEmpty() && messages.page(0).isEmpty(),
+                "Use a fresh private test installation");
+        require(SmsTransport.isDefault(context), "Assign the SMS role to the test app");
+        require(pinStore.authenticate(PIN.toCharArray(), true), "Enroll fixture PIN");
+        rules.add("Quarantine fixture", FILTERED, "US", true, true, false);
+        // Even an owner who turns off repeated prompts must enter a fresh PIN for release.
+        require(context.getSharedPreferences("screen_capture", Context.MODE_PRIVATE)
+                        .edit().putBoolean("repeat_pin", false).commit(), "Use session mode");
+
+        String body = "Synthetic quarantine recovery";
+        Intent fixture = fixtureSms(FILTERED, body);
+        String id = SmsTransport.fingerprint(fixture, "sms");
+        SmsTransport.receive(context, fixture);
+        SmsTransport.receive(context, fixture);
+        MessageStore.Item original = messages.one(id);
+        require(original != null && "BLOCKED".equals(original.data.optString("section"))
+                        && original.publicUri == null, "Actual blocked SMS retained locally");
+        require(sharedCopies(body) == 0, "No Android provider copy before recovery");
+        MessagesActivity inbox = (MessagesActivity) startActivitySync(
+                new Intent(context, MessagesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            pin("Unlock");
+            awaitUi(inbox::ownerPresent, "Unlock fixture inbox");
+            click("Filtered messages");
+            String caption = "From " + FILTERED + " · "
+                    + java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(original.time));
+            click(caption);
+            awaitUi(() -> current(TextView.class, body, false) != null, "Read retained message");
+            click("Keep this SMS in Private history");
+            awaitUi(() -> current(EditText.class, "App PIN", true) != null,
+                    "Release requires a new PIN even in session mode");
+            click("Cancel");
+            awaitUi(() -> current(EditText.class, "App PIN", true) == null,
+                    "Cancel closes PIN prompt");
+            require("BLOCKED".equals(messages.one(id).data.optString("section")),
+                    "Canceled confirmation leaves message filtered");
+            click("Keep this SMS in Private history");
+            pin("Confirm");
+            awaitUi(() -> current(TextView.class, "Private · Received", false) != null,
+                    "Release opens Private history");
+            awaitUi(() -> current(TextView.class, body, false) != null
+                            && current(TextView.class, "Keep this SMS in Private history", false) == null,
+                    "Released text is unchanged and no repeat release action appears");
+            MessageStore.Item released = messages.one(id);
+            org.json.JSONObject expected = new org.json.JSONObject(original.data.toString());
+            expected.put("section", "PRIVATE");
+            require(original.id.equals(released.id) && original.time == released.time
+                            && original.state.equals(released.state)
+                            && expected.toString().equals(released.data.toString())
+                            && released.publicUri == null,
+                    "Only encrypted folder changes; identity, timestamp and content remain");
+            BlockStore.Entry active = BlockStore.find(rules.load(), FILTERED);
+            require(active != null && active.inboundText && active.outboundText
+                            && active.inbound && active.outbound && !active.privateMessages,
+                    "All rule controls unchanged");
+            require(!messages.keepFilteredSmsPrivately(id), "Already-released row is not eligible");
+            require(!messages.keepFilteredSmsPrivately("missing-fixture"), "Missing row is not eligible");
+        } finally {
+            runOnMainSync(inbox::finish);
+        }
+        // Retries must not publish a previously filtered/recovered message, even
+        // after a later, separate inbound unblock makes the current route SHARED.
+        SmsTransport.receive(context, fixture);
+        BlockStore.Entry active = BlockStore.find(rules.load(), FILTERED);
+        rules.change(active, active.withBlock(BlockStore.BlockControl.INBOUND_TEXTS, false));
+        SmsTransport.receive(context, fixture);
+        MessageStore.Item released = messages.one(id);
+        require(released != null && "PRIVATE".equals(released.data.optString("section"))
+                        && released.publicUri == null && sharedCopies(body) == 0,
+                "Retry after explicit unblock remains private");
+        int count = 0;
+        for (MessageStore.Item row : messages.page(0))
+            if (body.equals(row.data.optString("body"))) count++;
+        require(count == 1, "Release and retry do not duplicate message");
+        require(BlockStore.find(rules.load(), FILTERED).outboundText,
+                "Separate inbound unblock did not weaken outgoing text block");
+
+        // Ineligible rows remain exactly as stored.
+        String mmsId = "remaining-mms";
+        messages.add(mmsId, 2, MessageStore.payload(FILTERED, "MMS notice", "BLOCKED", false, -1)
+                        .put("mms", true), "Filtered MMS notice", 0);
+        String sharedId = "already-public";
+        messages.add(sharedId, 3, MessageStore.payload(FILTERED, "Synthetic shared", "BLOCKED", false, -1),
+                "Received", 0);
+        messages.publicUri(sharedId, "content://sms/999999"); // Synthetic local test metadata only.
+        require(!messages.keepFilteredSmsPrivately(mmsId)
+                        && "BLOCKED".equals(messages.one(mmsId).data.optString("section")),
+                "Undownloaded MMS cannot be released");
+        require(!messages.keepFilteredSmsPrivately(sharedId)
+                        && "BLOCKED".equals(messages.one(sharedId).data.optString("section")),
+                "Existing shared URI prevents release");
+        require(sharedCopies(body) == 0, "No shared provider copy after recovery");
+    }
+
+    private int sharedCopies(String body) {
+        try (Cursor rows = context.getContentResolver().query(
+                Telephony.Sms.CONTENT_URI, new String[] {"_id"}, "body=?",
+                new String[] {body}, null)) {
+            require(rows != null, "SMS provider query succeeded");
+            return rows.getCount();
+        }
     }
 
     private void received(String prefix) throws Exception {

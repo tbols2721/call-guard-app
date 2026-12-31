@@ -173,6 +173,49 @@ final class MessageStore extends SQLiteOpenHelper {
         }
     }
 
+    // Only already-retained inbound SMS can be moved out of Filtered. This does not
+    // alter rules, send anything, download MMS, or write Android's shared SMS provider.
+    static boolean canKeepFilteredSms(String state, String publicUri, JSONObject data) {
+        return "Received".equals(state)
+                && publicUri == null
+                && data != null
+                && "BLOCKED".equals(data.opt("section"))
+                && Boolean.FALSE.equals(data.opt("outgoing"))
+                && (!data.has("mms") || Boolean.FALSE.equals(data.opt("mms")))
+                && data.opt("address") instanceof String
+                && data.opt("body") instanceof String;
+    }
+
+    boolean keepFilteredSmsPrivately(String id) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            Item item;
+            try (Cursor c =
+                    db.query("messages", COLUMNS, "id=?", new String[] {id}, null, null, null)) {
+                item = c.moveToFirst() ? new Item(c) : null;
+            }
+            if (item == null || !canKeepFilteredSms(item.state, item.publicUri, item.data)) {
+                db.setTransactionSuccessful();
+                return false;
+            }
+            item.data.put("section", "PRIVATE");
+            ContentValues value = new ContentValues();
+            value.put("payload", seal(id, item.data.toString().getBytes(StandardCharsets.UTF_8)));
+            // Keep the original id, timestamp, received state, and all other data.
+            // Duplicate SMS delivery continues to see a non-SHARED row.
+            if (db.update("messages", value, "id=? AND public_uri IS NULL AND state=?",
+                            new String[] {id, "Received"}) != 1)
+                throw new IllegalStateException("Message changed. Reopen the folder.");
+            db.setTransactionSuccessful();
+            return true;
+        } catch (org.json.JSONException ex) {
+            throw new IllegalStateException("Message history could not be updated.", ex);
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     boolean beginDownload(String id, String token) {
         long now = System.currentTimeMillis();
         ContentValues v = new ContentValues();
