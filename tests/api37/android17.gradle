@@ -1,0 +1,15 @@
+// Optional Android 17 runtime for the Telecom Binder regression. Apply with -I.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.test.java.srcDir(project.rootProject.file('tests/api37/java'))
+            project.dependencies.add('testImplementation', 'org.robolectric:robolectric:4.18.1')
+            project.tasks.withType(Test).configureEach {
+                jvmArgs '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
+                        '--add-opens=java.base/java.io=ALL-UNNAMED'
+                maxHeapSize = '384m'
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            }
+        }
+    }
+}

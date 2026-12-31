@@ -1,0 +1,14 @@
+This application includes libphonenumber version 8.13.55.
+Project: https://github.com/google/libphonenumber
+Copyright The Libphonenumber Authors.
+Licensed under the Apache License, Version 2.0.
+See libphonenumber-LICENSE.txt in this directory.
+
+The original library is included without source modification. The Android build
+converts its Java classes to DEX and packages its number metadata for local use.
+
+AOSP MMS PDU classes under dev.joseph.callguard.mms are derived from Android 16
+release android-16.0.0_r1, frameworks/base/telephony/common/com/google/android/mms.
+Copyright notices are retained in each source file. Licensed under Apache 2.0,
+whose full text is provided alongside this notice. Changes include relocation,
+removal of platform-only annotations, and bounded parsing for the preview.

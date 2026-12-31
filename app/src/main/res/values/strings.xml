@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="app_name">Call Guard</string>
+  <string name="subtitle">Choose which numbers can call you and which numbers you can call.</string>
+  <string name="settings">Open default app settings</string>
+  <string name="number_label">Phone number</string>
+  <string name="number_hint">(405) 555-0123 or +1 405 555 0123</string>
+  <string name="label_label">Name or note (optional)</string>
+  <string name="label_hint">A label only you will see</string>
+  <string name="region_label">Country for numbers without +</string>
+  <string name="region_hint">US, GB, CA, etc.</string>
+  <string name="check">Check without calling</string>
+  <string name="list_heading">Saved numbers</string>
+  <string name="empty_list">Add a number to set its call switches.</string>
+  <string name="remove">Remove</string>
+  <string name="event_heading">Last blocked attempt</string>
+  <string name="no_event">No blocked attempt recorded yet.</string>
+  <string name="scope_heading">What this covers</string>
+  <string name="scope_detail">Call Guard checks ordinary carrier calls that Android sends to it. The inbound switch needs a visible caller number. Emergency calls and independent calling apps bypass these checks. Use a full international number when traveling. The fallback region is US.</string>
+  <string name="privacy_detail">Your list and the last blocked attempt stay on this phone. There is no account, upload, or analytics. Android backup is disabled for this app.</string>
+  <string name="control_detail">You can turn off either direction at any time. Unlock once after restarting the phone to make saved rules available.</string>
+  <string name="validation_detail">Test each switch with another phone you control.</string>
+  <string name="check_note">This checks the saved list only. It does not place a call or prove that Android is invoking the service.</string>
+  <string name="ok">OK</string>
+  <string name="role_failed">Android could not open setup. Open Android default apps to check the available roles.</string>
+  <string name="settings_failed">Android could not open default app settings on this device.</string>
+  <string name="added">Number added to your list.</string>
+  <string name="removed">Number removed from your list.</string>
+</resources>

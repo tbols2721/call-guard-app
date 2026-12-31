@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// This source edition builds unsigned release variants; no release-key lookup.
+
+android {
+    namespace = 'dev.joseph.callguard'
+    compileSdk = 36
+    buildToolsVersion = '36.0.0'
+
+    defaultConfig {
+        applicationId = 'dev.joseph.callguard'
+        testInstrumentationRunner = 'dev.joseph.callguard.DeviceChecks'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 14
+        versionName = '0.8.0'
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = '.preview'
+            // This personal test build still uses Android's debug signing key.
+            // The application itself does not expose a debugger connection.
+            debuggable = false
+        }
+        release {
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    implementation 'com.googlecode.libphonenumber:libphonenumber:8.13.55'
+}

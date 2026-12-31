@@ -1,0 +1,608 @@
+package dev.joseph.callguard;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.role.RoleManager;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Telephony;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inspector.WindowInspector;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.function.BooleanSupplier;
+
+/** Test APK only. Use with a new, disposable AOSP phone emulator. */
+public final class DeviceChecks extends Instrumentation {
+    private static final String PRIVATE = "+12025550101", FILTERED = "+12025550102";
+    private static final String PIN = "735196";
+    private static final String PERSON = "+12025550104", ALIAS = "+12025550105";
+    private String phase;
+    private String smsRun;
+    private Context context;
+    private MessageStore messages;
+    private BlockStore rules;
+
+    @Override
+    public void onCreate(Bundle args) {
+        super.onCreate(args);
+        phase = args.getString("phase", "");
+        smsRun = args.getString("smsRun", "");
+        start();
+    }
+
+    @Override
+    public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            require(
+                    Build.FINGERPRINT.startsWith("Android/sdk_phone")
+                            || Build.FINGERPRINT.startsWith("Android/sdk_gphone")
+                            || Build.FINGERPRINT.startsWith("Android/sdk_x86")
+                            || Build.FINGERPRINT.contains("/sdk_gphone"),
+                    "Dedicated phone emulator required");
+            context = getTargetContext();
+            messages = MessageStore.get(context);
+            rules = new BlockStore(context);
+            switch (phase) {
+                case "seed":
+                    seed();
+                    break;
+                case "upgrade":
+                    upgrade();
+                    break;
+                case "four-controls":
+                    fourControls();
+                    break;
+                case "manual-sender-other-default":
+                    manualSenderOtherDefault();
+                    break;
+                case "developer-session":
+                    developerSession();
+                    break;
+                case "screenshot-toggle":
+                    screenshotToggle();
+                    break;
+                case "roles":
+                    roles();
+                    break;
+                case "mms-routing":
+                    MmsRoutingChecks.run(context);
+                    break;
+                case "sms-storage":
+                    smsStorage();
+                    break;
+                case "received":
+                    received("CallGuard device " + (smsRun.isEmpty() ? "" : smsRun + " "));
+                    break;
+                case "outbound":
+                case "inbound":
+                    AttemptLog.Kind kind =
+                            "outbound".equals(phase)
+                                    ? AttemptLog.Kind.OUT_CALL
+                                    : AttemptLog.Kind.IN_CALL;
+                    java.util.List<AttemptLog.Event> events = new AttemptLog(context).events();
+                    require(
+                            !events.isEmpty() && events.get(0).kind == kind,
+                            "Expected blocked " + phase + " call");
+                    break;
+                case "clear-fixture-log":
+                    AttemptLog currentLog = new AttemptLog(context);
+                    require(currentLog.days() != 0, "Fixture log must be enabled");
+                    currentLog.clear();
+                    require(currentLog.events().isEmpty(), "Require a fresh blocked event");
+                    break;
+                case "enable-fixture-log":
+                    AttemptLog log = new AttemptLog(context);
+                    require(log.days() == 0 && log.events().isEmpty(), "Logging defaults off");
+                    log.configure(1);
+                    break;
+                case "lockscreen-probe":
+                    lockscreenProbe();
+                    break;
+                case "group-setup":
+                    BlockStore.Entry group =
+                            new BlockStore.Entry(
+                                    "Private fixture group",
+                                    Arrays.asList(PERSON, ALIAS),
+                                    "US",
+                                    true,
+                                    false,
+                                    true,
+                                    true,
+                                    true,
+                                    30);
+                    rules.add(group);
+                    require(rules.change(group, null), "Deletion starts the delay");
+                    break;
+                case "group-pending":
+                    BlockStore.Entry active = BlockStore.find(rules.load(), ALIAS);
+                    require(
+                            active != null
+                                    && active.privateMessages
+                                    && active.numbers.contains(PERSON),
+                            "Private group retained");
+                    Long left = rules.pendingTimes().get(PERSON);
+                    require(
+                            left != null && left > 0 && left <= 1800000L,
+                            "Persisted remaining delay");
+                    require(
+                            BlockStore.blocks(rules.load(), ALIAS, BlockStore.Direction.OUTBOUND),
+                            "Alias still blocked");
+                    require(
+                            !BlockStore.blocks(rules.load(), ALIAS, BlockStore.Direction.INBOUND),
+                            "Incoming calls allowed");
+                    break;
+                case "alias-sms":
+                    boolean filtered = false;
+                    for (MessageStore.Item row : messages.page(0)) {
+                        if ("CallGuard group 040".equals(row.data.optString("body"))
+                                && ALIAS.equals(row.data.optString("address"))
+                                && "BLOCKED".equals(row.data.optString("section"))
+                                && row.publicUri == null) filtered = true;
+                    }
+                    require(filtered, "Incoming alias SMS filtered");
+                    break;
+                case "alias-blocked-send":
+                    blockedSend(ALIAS);
+                    require(
+                            new AttemptLog(context).events().get(0).kind
+                                    == AttemptLog.Kind.OUT_TEXT,
+                            "Recorded rejected alias text");
+                    break;
+                case "log-disable":
+                    new AttemptLog(context).configure(0);
+                    require(
+                            new AttemptLog(context).events().isEmpty(),
+                            "Turning log off erased it");
+                    break;
+                case "blocked-send":
+                    blockedSend(FILTERED);
+                    break;
+                case "private-send":
+                    privateSend();
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unknown test phase");
+            }
+            result.putString("result", "PASS " + phase);
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable e) {
+            result.putString("failure", android.util.Log.getStackTraceString(e));
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private static void require(boolean yes, String message) {
+        if (!yes) throw new AssertionError(message);
+    }
+
+    private void seed() throws Exception {
+        PinStore pin = new PinStore(context);
+        require(
+                !pin.configured() && rules.load().isEmpty() && messages.page(0).isEmpty(),
+                "Seed requires an unused app installation");
+        require(pin.authenticate(PIN.toCharArray(), true), "Enroll fixture PIN");
+        rules.add("Private fixture", PRIVATE, "US", false, false, true);
+        rules.add("Blocked fixture", FILTERED, "US", true, true, false);
+        require(
+                messages.add(
+                        "upgrade-fixture",
+                        1,
+                        MessageStore.payload(PRIVATE, "Stored before update", "PRIVATE", false, -1),
+                        "Received",
+                        0),
+                "Create prior-version encrypted row");
+    }
+
+    private void upgrade() throws Exception {
+        require(new PinStore(context).authenticate(PIN.toCharArray(), false), "Retain PIN");
+        require(rules.load().size() == 2 && rules.load().get(0).privateMessages, "Retain rules");
+        require(
+                "Stored before update"
+                        .equals(messages.one("upgrade-fixture").data.getString("body")),
+                "Read prior-version ciphertext");
+        byte[] clear = "Android Keystore test".getBytes(StandardCharsets.UTF_8);
+        byte[] one = MessageStore.seal("a", clear), two = MessageStore.seal("a", clear);
+        require(
+                !Arrays.equals(one, two) && Arrays.equals(clear, MessageStore.unseal("a", one)),
+                "Random nonce and authenticated round trip");
+        try {
+            MessageStore.unseal("b", one);
+            throw new AssertionError("Wrong row identity accepted");
+        } catch (IllegalStateException expected) {
+            /* GCM rejected the mismatched row identity. */
+        }
+    }
+
+    private void roles() {
+        RoleManager manager = context.getSystemService(RoleManager.class);
+        for (String role :
+                new String[] {
+                    RoleManager.ROLE_CALL_REDIRECTION,
+                    RoleManager.ROLE_CALL_SCREENING,
+                    RoleManager.ROLE_SMS
+                }) require(manager.isRoleHeld(role), "Missing Android role " + role);
+    }
+
+    // Exercise Android's actual PDU decoder and provider independently of the emulator modem.
+    private void smsStorage() throws Exception {
+        String[] numbers = {PRIVATE, FILTERED, "+12025550103"};
+        String[] folders = {"PRIVATE", "BLOCKED", "SHARED"};
+        for (int i = 0; i < numbers.length; i++) {
+            byte[] body = ("CallGuard fixture " + folders[i]).getBytes(StandardCharsets.UTF_16BE);
+            java.io.ByteArrayOutputStream pdu = new java.io.ByteArrayOutputStream();
+            pdu.write(0); // No service-centre address.
+            pdu.write(4); // SMS-DELIVER.
+            String digits = numbers[i].substring(1);
+            pdu.write(digits.length());
+            pdu.write(0x91); // International address.
+            for (int n = 0; n < digits.length(); n += 2) {
+                int lo = digits.charAt(n) - '0';
+                int hi = n + 1 < digits.length() ? digits.charAt(n + 1) - '0' : 15;
+                pdu.write(lo | (hi << 4));
+            }
+            pdu.write(0); // Ordinary SMS protocol.
+            pdu.write(8); // UCS-2.
+            pdu.write(new byte[] {0x62, 0x11, 0x52, 0x21, 0, 0, 0}); // Fixed synthetic timestamp.
+            pdu.write(body.length);
+            pdu.write(body);
+            Intent fixture = new Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION);
+            fixture.putExtra("format", "3gpp");
+            fixture.putExtra("pdus", new Object[] {pdu.toByteArray()});
+            SmsTransport.receive(context, fixture);
+            SmsTransport.receive(context, fixture);
+        }
+        received("CallGuard fixture ");
+    }
+
+    private void received(String prefix) throws Exception {
+        String[] folders = {"PRIVATE", "BLOCKED", "SHARED"};
+        for (String folder : folders) {
+            String body = prefix + folder;
+            MessageStore.Item found = null;
+            int copies = 0;
+            for (MessageStore.Item row : messages.page(0))
+                if (body.equals(row.data.optString("body"))) {
+                    found = row;
+                    copies++;
+                }
+            require(
+                    copies == 1 && found != null && folder.equals(found.data.getString("section")),
+                    "Incoming SMS route " + folder);
+            try (Cursor rows =
+                    context.getContentResolver()
+                            .query(
+                                    Telephony.Sms.CONTENT_URI,
+                                    new String[] {"_id"},
+                                    "body=?",
+                                    new String[] {body},
+                                    null)) {
+                require(
+                        rows != null && rows.getCount() == ("SHARED".equals(folder) ? 1 : 0),
+                        "Shared SMS provider copies for " + folder);
+            }
+        }
+    }
+
+    private View find(View v, Class<?> type, String value, boolean hint) {
+        if (type.isInstance(v) && v instanceof TextView) {
+            TextView t = (TextView) v;
+            if (value.equals(String.valueOf(hint ? t.getHint() : t.getText()))) return t;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int n = 0; n < g.getChildCount(); n++) {
+                View child = find(g.getChildAt(n), type, value, hint);
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private View current(Class<?> type, String label, boolean hint) {
+        java.util.List<View> roots = WindowInspector.getGlobalWindowViews();
+        for (int i = roots.size() - 1; i >= 0; i--) {
+            View v = find(roots.get(i), type, label, hint);
+            if (v != null && v.isShown()) return v;
+        }
+        return null;
+    }
+
+    private void awaitUi(BooleanSupplier check, String description) {
+        long limit = SystemClock.elapsedRealtime() + 60000;
+        boolean[] done = {false};
+        while (!done[0] && SystemClock.elapsedRealtime() < limit) {
+            runOnMainSync(() -> done[0] = check.getAsBoolean());
+            if (!done[0]) SystemClock.sleep(150);
+        }
+        require(done[0], description);
+    }
+
+    private void click(String button) {
+        awaitUi(
+                () -> {
+                    View v = current(TextView.class, button, false);
+                    return v != null && v.isEnabled() && v.performClick();
+                },
+                "Press " + button);
+    }
+
+    private void pin(String button) {
+        awaitUi(
+                () -> {
+                    EditText input = (EditText) current(EditText.class, "App PIN", true);
+                    if (input == null) return false;
+                    input.setText(PIN);
+                    return true;
+                },
+                "Find PIN prompt");
+        click(button);
+    }
+
+    /** Explore app-only access without adding a lock-screen entry to the installed preview. */
+    @Override
+    public void callActivityOnCreate(Activity activity, Bundle state) {
+        if ("lockscreen-probe".equals(phase) && activity instanceof MessagesActivity) {
+            activity.setShowWhenLocked(true);
+        }
+        super.callActivityOnCreate(activity, state);
+    }
+
+    /** Run after seed on the prior build and an in-place update. */
+    private void fourControls() {
+        MainActivity home =
+                (MainActivity)
+                        startActivitySync(
+                                new Intent(context, MainActivity.class)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        pin("Unlock");
+        awaitUi(home::ownerPresent, "Open home");
+        for (BlockStore.BlockControl control : BlockStore.BlockControl.values()) {
+            awaitUi(
+                    () -> checked(control.label()),
+                    "Retain prior rule setting for " + control.description);
+        }
+        runOnMainSync(home::onUserInteraction);
+        click("Block outbound texts");
+        pin("Confirm");
+        awaitUi(() -> !rules.load().get(1).outboundText, "Save text setting");
+        BlockStore.Entry saved = rules.load().get(1);
+        require(
+                saved.outbound && saved.inbound && saved.inboundText,
+                "Keep three other channels blocked");
+        click("Edit rule");
+        awaitUi(() -> current(EditText.class, "Phone number", true) != null, "Open editor");
+        awaitUi(
+                () ->
+                        !checked("Block outbound texts")
+                                && checked("Block outbound calls")
+                                && checked("Block inbound calls")
+                                && checked("Block inbound texts"),
+                "Restore mixed settings in editor");
+        runOnMainSync(home::finish);
+    }
+
+    private boolean checked(String label) {
+        android.widget.Switch toggle =
+                (android.widget.Switch) current(android.widget.Switch.class, label, false);
+        require(toggle != null, "Find visible switch " + label);
+        return toggle.isChecked();
+    }
+
+    private void manualSenderOtherDefault() {
+        require(
+                !GoogleSenderControls.PACKAGE.equals(Telephony.Sms.getDefaultSmsPackage(context)),
+                "Use a separate AOSP SMS default");
+        MainActivity home =
+                (MainActivity)
+                        startActivitySync(
+                                new Intent(context, MainActivity.class)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        pin("Unlock");
+        awaitUi(home::ownerPresent, "Open saved rule");
+        runOnMainSync(home::onUserInteraction);
+        click("Block sender in Google Messages");
+        awaitUi(
+                () -> current(TextView.class, "Google Messages is not the default", false) != null,
+                "Show default SMS requirement");
+        click("Done");
+        require(
+                rules.senderReport(FILTERED) == BlockStore.SenderReport.UNKNOWN,
+                "No external block claimed");
+        require(
+                BlockStore.blocks(rules.load(), FILTERED, BlockStore.Direction.OUTBOUND),
+                "Keep the original outbound call rule");
+        runOnMainSync(home::finish);
+    }
+
+    private void developerSession() {
+        MainActivity home =
+                (MainActivity)
+                        startActivitySync(
+                                new Intent(context, MainActivity.class)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        pin("Unlock");
+        awaitUi(home::ownerPresent, "Open home");
+        runOnMainSync(home::onUserInteraction);
+        click("Developer settings");
+        click("Require PIN for each action");
+        pin("Confirm");
+        awaitUi(() -> !home.repeatPin(), "Session mode");
+        click("Back to rules");
+        click("Call Guard message history");
+        click("Private messages");
+        awaitUi(
+                () -> current(TextView.class, "Ordinary messages", false) != null,
+                "Open private folder without another PIN");
+        click("Back to rules");
+        click("Private rules");
+        awaitUi(
+                () -> current(TextView.class, "Back to ordinary rules", false) != null,
+                "Open private rules without another PIN");
+        click("Lock now");
+        awaitUi(
+                () -> !home.ownerPresent() && current(EditText.class, "App PIN", true) != null,
+                "Always lock on explicit exit");
+        runOnMainSync(home::finish);
+    }
+
+    private void screenshotToggle() {
+        // This test runs only on the disposable fixture. Start from an absent preference.
+        require(
+                context.getSharedPreferences("screen_capture", Context.MODE_PRIVATE)
+                        .edit()
+                        .clear()
+                        .commit(),
+                "Initialize screenshot test");
+        MainActivity home =
+                (MainActivity)
+                        startActivitySync(
+                                new Intent(context, MainActivity.class)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        pin("Unlock");
+        awaitUi(home::ownerPresent, "Open home");
+        click("Developer settings");
+        require(!home.screenshotsAllowed(), "Begin with screenshots blocked");
+        verifyCapture(false);
+        // performClick() bypasses the touch dispatch that normally resets the idle timer.
+        runOnMainSync(home::onUserInteraction);
+        click("Allow screenshots for testing");
+        pin("Confirm");
+        awaitUi(home::screenshotsAllowed, "Enable screenshots");
+        verifyCapture(true);
+        // performClick() bypasses the touch dispatch that normally resets the idle timer.
+        runOnMainSync(home::onUserInteraction);
+        click("Allow screenshots for testing");
+        awaitUi(() -> current(EditText.class, "App PIN", true) != null, "PIN covers the screen");
+        verifyCapture(false);
+        runOnMainSync(home::onUserInteraction);
+        pin("Confirm");
+        awaitUi(() -> !home.screenshotsAllowed(), "Disable screenshots");
+        verifyCapture(false);
+    }
+
+    private void verifyCapture(boolean expectVisible) {
+        // Use the system compositor on the dedicated emulator. Ignore the system bars
+        // and keyboard, and wait for dialog / activity transitions to settle.
+        waitForIdleSync();
+        SystemClock.sleep(650);
+        android.graphics.Bitmap screenshot = getUiAutomation().takeScreenshot();
+        boolean visible = false;
+        if (screenshot != null) {
+            android.graphics.Bitmap pixels =
+                    screenshot.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+            int count = 0;
+            for (int y = pixels.getHeight() / 6; y < pixels.getHeight() / 2; y += 4)
+                for (int x = pixels.getWidth() / 5; x < 4 * pixels.getWidth() / 5; x += 4)
+                    if ((pixels.getPixel(x, y) & 0xffffff) != 0) count++;
+            visible = count > 12;
+            pixels.recycle();
+            screenshot.recycle();
+        }
+        require(
+                expectVisible == visible,
+                expectVisible
+                        ? "Unlocked content missing from screenshot"
+                        : "Protected app content appeared in screenshot");
+    }
+
+    private void lockscreenProbe() {
+        android.app.KeyguardManager keyguard =
+                context.getSystemService(android.app.KeyguardManager.class);
+        require(
+                keyguard.isDeviceSecure() && keyguard.isDeviceLocked(),
+                "Begin with an awake, securely locked test emulator");
+        Intent i =
+                new Intent(context, MessagesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = startActivitySync(i);
+        awaitUi(
+                () -> current(EditText.class, "App PIN", true) != null,
+                "Show app PIN over keyguard");
+        require(keyguard.isDeviceLocked(), "System stays locked at app PIN");
+        pin("Unlock");
+        awaitUi(
+                () -> current(TextView.class, "Ordinary messages", false) != null,
+                "Open inbox with app PIN");
+        require(keyguard.isDeviceLocked(), "Device stays locked inside the app");
+        runOnMainSync(activity::finishAndRemoveTask);
+        waitForIdleSync();
+        require(keyguard.isDeviceLocked(), "Device stays locked after leaving app");
+    }
+
+    private void blockedSend(String recipient) {
+        String body = "CallGuard rejected outbound fixture";
+        Intent launch =
+                new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + recipient))
+                        .setClass(context, MessagesActivity.class)
+                        .putExtra("sms_body", body)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivitySync(launch);
+        pin("Unlock");
+        click("Send");
+        awaitUi(
+                () ->
+                        current(
+                                        TextView.class,
+                                        "Outbound blocked. No recipients were contacted.",
+                                        false)
+                                != null,
+                "Explain the outbound block in the composer");
+        for (MessageStore.Item row : messages.page(0)) {
+            require(
+                    !body.equals(row.data.optString("body")),
+                    "Blocked send created an outgoing row");
+        }
+        try (Cursor rows =
+                context.getContentResolver()
+                        .query(
+                                Telephony.Sms.CONTENT_URI,
+                                new String[] {"_id"},
+                                "body=?",
+                                new String[] {body},
+                                null)) {
+            require(
+                    rows != null && rows.getCount() == 0,
+                    "Blocked send entered Android SMS storage");
+        }
+    }
+
+    private void privateSend() {
+        String body = "CallGuard simulated private send";
+        Intent launch =
+                new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + PRIVATE))
+                        .setClass(context, MessagesActivity.class)
+                        .putExtra("sms_body", body)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivitySync(launch);
+        pin("Unlock");
+        click("Send");
+        pin("Confirm");
+        awaitUi(
+                () ->
+                        current(TextView.class, "Ordinary messages", false) != null
+                                && current(TextView.class, "Compose", false) != null,
+                "Return to ordinary inbox");
+        boolean submitted = false;
+        for (MessageStore.Item row : messages.page(0)) {
+            if (body.equals(row.data.optString("body"))
+                    && row.data.optBoolean("outgoing")
+                    && "PRIVATE".equals(row.data.optString("section"))
+                    && row.publicUri == null) submitted = true;
+        }
+        require(submitted, "Encrypted outgoing private history");
+        click("Private messages");
+        awaitUi(
+                () -> current(EditText.class, "App PIN", true) != null,
+                "Separate protected-folder challenge");
+    }
+}
