@@ -1,0 +1,3 @@
+// Replace the base and App Group with identifiers registered to your own Apple team.
+CALL_GUARD_BUNDLE_BASE = org.example.callguard
+CALL_GUARD_APP_GROUP = group.org.example.callguard

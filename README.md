@@ -1,4 +1,8 @@
-# Call Guard for Android
+# Call Guard
+
+**iPhone companion:** [native iOS source and setup](ios/README.md), for exact incoming call blocking and eligible unknown-sender SMS/MMS Junk filtering. Apple platform limitations differ from Android; no iPhone outgoing blocking or universal iMessage/RCS filtering. Unsigned source only.
+
+## Android
 
 **Source edition · version 0.8.0.** This repository contains app source, local build instructions and synthetic tests. It does not include downloadable APKs, release signing keys, or the earlier release history. Build a local debug APK with [BUILDING.md](BUILDING.md).
 

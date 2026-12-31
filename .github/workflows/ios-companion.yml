@@ -1,0 +1,46 @@
+name: iOS companion
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-companion.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios-companion.yml']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift core tests
+        run: swift test
+      - name: Build iPhone app and extensions (unsigned)
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project CallGuard.xcodeproj -scheme CallGuard \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify embedded extension types and identifiers
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib
+          app = pathlib.Path('DerivedData/Build/Products/Debug-iphonesimulator/CallGuard.app')
+          with (app/'Info.plist').open('rb') as f: info = plistlib.load(f)
+          assert info['CFBundleIdentifier'] == 'org.example.callguard'
+          assert info['CallGuardAppGroup'] == 'group.org.example.callguard'
+          assert info['CallGuardDirectoryIdentifier'] == 'org.example.callguard.CallDirectory'
+          assert (app/info['CFBundleExecutable']).is_file()
+          for name, point in [('CallDirectory', 'com.apple.callkit.call-directory'), ('MessageFilter', 'com.apple.identitylookup.message-filter')]:
+              ext = app/'PlugIns'/f'{name}.appex'
+              with (ext/'Info.plist').open('rb') as f: info = plistlib.load(f)
+              assert info['CFBundleIdentifier'] == f'org.example.callguard.{name}'
+              assert info['CallGuardAppGroup'] == 'group.org.example.callguard'
+              assert info['NSExtension']['NSExtensionPointIdentifier'] == point
+              assert (ext/info['CFBundleExecutable']).is_file()
+          print('Verified app and both embedded extensions')
+          PY

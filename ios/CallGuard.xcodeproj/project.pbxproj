@@ -1,0 +1,596 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		27D02212B73EB2CC3C20E31D /* CallDirectoryProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64A2A78930BCF76CC062B29 /* CallDirectoryProvider.swift */; };
+		4BB59D8D3627AFD54E17FB70 /* RuleCore in Frameworks */ = {isa = PBXBuildFile; productRef = A9D73C5B732108A095449B3C /* RuleCore */; };
+		9388B39D582D751D0D416503 /* RuleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 87FA18D475FBDA371D565F82 /* RuleCore */; };
+		A347424C0B83F989DE110F72 /* MessageFilter.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 737790FA4017F4608DE956BF /* MessageFilter.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C16E1755BA6DB773DD3D0637 /* RuleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 643F00FC52213D980DEE346D /* RuleCore */; };
+		DDAD3E6341AEE6FDE0CF2BCF /* CallGuardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0127EF2A53D3F1CDE47770C /* CallGuardApp.swift */; };
+		FE426E4E53A54D35FAFCE961 /* CallDirectory.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AE3BC17B6893621A8752FDF3 /* CallDirectory.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FEFFE4A37F7FF4CD358FE2D1 /* MessageFilterExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52F97AD113CC25D78C269B8 /* MessageFilterExtension.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		000765CEB484452BF4ABC604 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4EA2B41F357A530006444965 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B6248860C157914389AF47B5;
+			remoteInfo = CallDirectory;
+		};
+		62A6A496C901935D7337C18E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4EA2B41F357A530006444965 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4382388B8D00C3F7A420D63C;
+			remoteInfo = MessageFilter;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A67E98A5023A8F4A855F955F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				FE426E4E53A54D35FAFCE961 /* CallDirectory.appex in Embed Foundation Extensions */,
+				A347424C0B83F989DE110F72 /* MessageFilter.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		30FFDEA8BEB25ED8766A1A59 /* CallGuard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CallGuard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		71C776C7CB4DAD18F93D40EB /* Identifiers.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Identifiers.xcconfig; sourceTree = "<group>"; };
+		737790FA4017F4608DE956BF /* MessageFilter.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MessageFilter.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		997617CFB55BC8DD62454F69 /* ios */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ios; path = .; sourceTree = SOURCE_ROOT; };
+		A52F97AD113CC25D78C269B8 /* MessageFilterExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageFilterExtension.swift; sourceTree = "<group>"; };
+		AE3BC17B6893621A8752FDF3 /* CallDirectory.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CallDirectory.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0127EF2A53D3F1CDE47770C /* CallGuardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallGuardApp.swift; sourceTree = "<group>"; };
+		D64A2A78930BCF76CC062B29 /* CallDirectoryProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallDirectoryProvider.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		489846BD9C0DAB8ECB993013 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C16E1755BA6DB773DD3D0637 /* RuleCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E4E02AD5B0AEA65BAB4A211 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BB59D8D3627AFD54E17FB70 /* RuleCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FCF384F259604D16CDD7B05C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9388B39D582D751D0D416503 /* RuleCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0E6B62155FEC6267778CC783 /* MessageFilter */ = {
+			isa = PBXGroup;
+			children = (
+				A52F97AD113CC25D78C269B8 /* MessageFilterExtension.swift */,
+			);
+			path = MessageFilter;
+			sourceTree = "<group>";
+		};
+		10554E4AD0970F8E78DF0042 /* CallDirectory */ = {
+			isa = PBXGroup;
+			children = (
+				D64A2A78930BCF76CC062B29 /* CallDirectoryProvider.swift */,
+			);
+			path = CallDirectory;
+			sourceTree = "<group>";
+		};
+		2D16EFBEC1F21AD3713792B6 = {
+			isa = PBXGroup;
+			children = (
+				AEC3A8BE9E917ADC190850CB /* App */,
+				10554E4AD0970F8E78DF0042 /* CallDirectory */,
+				98120CA594DDF6459E5ABB39 /* Config */,
+				0E6B62155FEC6267778CC783 /* MessageFilter */,
+				DAFB8430C2E81DCA5292A68A /* Packages */,
+				B7BD8383F56CC770D295077E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		98120CA594DDF6459E5ABB39 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				71C776C7CB4DAD18F93D40EB /* Identifiers.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		AEC3A8BE9E917ADC190850CB /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D0127EF2A53D3F1CDE47770C /* CallGuardApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		B7BD8383F56CC770D295077E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AE3BC17B6893621A8752FDF3 /* CallDirectory.appex */,
+				30FFDEA8BEB25ED8766A1A59 /* CallGuard.app */,
+				737790FA4017F4608DE956BF /* MessageFilter.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DAFB8430C2E81DCA5292A68A /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				997617CFB55BC8DD62454F69 /* ios */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4382388B8D00C3F7A420D63C /* MessageFilter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1EE7DB1CD7ABA7372D919D70 /* Build configuration list for PBXNativeTarget "MessageFilter" */;
+			buildPhases = (
+				ACEAB38482A62827EDE1CE68 /* Sources */,
+				489846BD9C0DAB8ECB993013 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MessageFilter;
+			packageProductDependencies = (
+				643F00FC52213D980DEE346D /* RuleCore */,
+			);
+			productName = MessageFilter;
+			productReference = 737790FA4017F4608DE956BF /* MessageFilter.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7218CF665E69D6E52B7E8617 /* CallGuard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8778CED2E8DFADFC2B2C510C /* Build configuration list for PBXNativeTarget "CallGuard" */;
+			buildPhases = (
+				81078AC8B303F72C619635FA /* Sources */,
+				6E4E02AD5B0AEA65BAB4A211 /* Frameworks */,
+				A67E98A5023A8F4A855F955F /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				83BFB1F8163B569D506FFB82 /* PBXTargetDependency */,
+				0F5DDDE7599460F247065A12 /* PBXTargetDependency */,
+			);
+			name = CallGuard;
+			packageProductDependencies = (
+				A9D73C5B732108A095449B3C /* RuleCore */,
+			);
+			productName = CallGuard;
+			productReference = 30FFDEA8BEB25ED8766A1A59 /* CallGuard.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B6248860C157914389AF47B5 /* CallDirectory */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9BF684A65A9FAE69A50F02FA /* Build configuration list for PBXNativeTarget "CallDirectory" */;
+			buildPhases = (
+				0A4EB8CB6713AE1B21DDDC33 /* Sources */,
+				FCF384F259604D16CDD7B05C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CallDirectory;
+			packageProductDependencies = (
+				87FA18D475FBDA371D565F82 /* RuleCore */,
+			);
+			productName = CallDirectory;
+			productReference = AE3BC17B6893621A8752FDF3 /* CallDirectory.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4EA2B41F357A530006444965 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4382388B8D00C3F7A420D63C = {
+						ProvisioningStyle = Automatic;
+					};
+					7218CF665E69D6E52B7E8617 = {
+						ProvisioningStyle = Automatic;
+					};
+					B6248860C157914389AF47B5 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 81547EFF429C811B1F97AF81 /* Build configuration list for PBXProject "CallGuard" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 2D16EFBEC1F21AD3713792B6;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				CFD8A863FE8865EFC6DD8F43 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B7BD8383F56CC770D295077E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7218CF665E69D6E52B7E8617 /* CallGuard */,
+				B6248860C157914389AF47B5 /* CallDirectory */,
+				4382388B8D00C3F7A420D63C /* MessageFilter */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0A4EB8CB6713AE1B21DDDC33 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				27D02212B73EB2CC3C20E31D /* CallDirectoryProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		81078AC8B303F72C619635FA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDAD3E6341AEE6FDE0CF2BCF /* CallGuardApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ACEAB38482A62827EDE1CE68 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FEFFE4A37F7FF4CD358FE2D1 /* MessageFilterExtension.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0F5DDDE7599460F247065A12 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4382388B8D00C3F7A420D63C /* MessageFilter */;
+			targetProxy = 62A6A496C901935D7337C18E /* PBXContainerItemProxy */;
+		};
+		83BFB1F8163B569D506FFB82 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B6248860C157914389AF47B5 /* CallDirectory */;
+			targetProxy = 000765CEB484452BF4ABC604 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		319A82CC039D6C79982F44A5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = MessageFilter/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE).MessageFilter";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		424DD61A2BA218699BEC077B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 71C776C7CB4DAD18F93D40EB /* Identifiers.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		4A158C791929B88108A9F5A0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 71C776C7CB4DAD18F93D40EB /* Identifiers.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		62B58BCE8173250329CAA086 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = CallDirectory/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE).CallDirectory";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A09F203F3B603D5682055A50 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B66E79B51EBB0647659DA682 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = CallDirectory/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE).CallDirectory";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E6E702D98D2BB96A92E81C71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		EFEFC93B048AF6D41D9D993F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = MessageFilter/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CALL_GUARD_BUNDLE_BASE).MessageFilter";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1EE7DB1CD7ABA7372D919D70 /* Build configuration list for PBXNativeTarget "MessageFilter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				319A82CC039D6C79982F44A5 /* Debug */,
+				EFEFC93B048AF6D41D9D993F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		81547EFF429C811B1F97AF81 /* Build configuration list for PBXProject "CallGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A158C791929B88108A9F5A0 /* Debug */,
+				424DD61A2BA218699BEC077B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8778CED2E8DFADFC2B2C510C /* Build configuration list for PBXNativeTarget "CallGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A09F203F3B603D5682055A50 /* Debug */,
+				E6E702D98D2BB96A92E81C71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9BF684A65A9FAE69A50F02FA /* Build configuration list for PBXNativeTarget "CallDirectory" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				62B58BCE8173250329CAA086 /* Debug */,
+				B66E79B51EBB0647659DA682 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		CFD8A863FE8865EFC6DD8F43 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		643F00FC52213D980DEE346D /* RuleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RuleCore;
+		};
+		87FA18D475FBDA371D565F82 /* RuleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RuleCore;
+		};
+		A9D73C5B732108A095449B3C /* RuleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RuleCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 4EA2B41F357A530006444965 /* Project object */;
+}

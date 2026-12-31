@@ -1,0 +1,77 @@
+name: CallGuard
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  CallGuardRules:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_ENTITLEMENTS: Config/Shared.entitlements
+    GENERATE_INFOPLIST_FILE: NO
+    SUPPORTS_MACCATALYST: NO
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+configFiles:
+  Debug: Config/Identifiers.xcconfig
+  Release: Config/Identifiers.xcconfig
+targets:
+  CallGuard:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [Info.plist]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(CALL_GUARD_BUNDLE_BASE)"
+        INFOPLIST_FILE: App/Info.plist
+    dependencies:
+      - package: CallGuardRules
+        product: RuleCore
+      - target: CallDirectory
+        embed: true
+      - target: MessageFilter
+        embed: true
+  CallDirectory:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CallDirectory
+        excludes: [Info.plist]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(CALL_GUARD_BUNDLE_BASE).CallDirectory"
+        INFOPLIST_FILE: CallDirectory/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: CallGuardRules
+        product: RuleCore
+  MessageFilter:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MessageFilter
+        excludes: [Info.plist]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(CALL_GUARD_BUNDLE_BASE).MessageFilter"
+        INFOPLIST_FILE: MessageFilter/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: CallGuardRules
+        product: RuleCore
+schemes:
+  CallGuard:
+    build:
+      targets:
+        CallGuard: all
+    run:
+      config: Debug
