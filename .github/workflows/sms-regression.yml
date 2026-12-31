@@ -1,0 +1,48 @@
+name: SMS regression checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Run Android framework and SMS policy regressions
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:compileDebugAndroidTestJavaWithJavac
+      - name: Run pinned host regression suites
+        run: |
+          ./scripts/fetch-dependency.sh
+          ./scripts/test-number-rules.sh
+          ./scripts/test-directions.sh
+          ./scripts/test-protection.sh
+      - name: Summarize unit test reports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          paths = sorted(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+          if not paths:
+              raise SystemExit("Missing unit test reports")
+          total = errors = failures = skipped = 0
+          for path in paths:
+              suite = ET.parse(path).getroot()
+              total += int(suite.get("tests", "0"))
+              errors += int(suite.get("errors", "0"))
+              failures += int(suite.get("failures", "0"))
+              skipped += int(suite.get("skipped", "0"))
+              print(f'{suite.get("name")}: {suite.get("tests")} tests, {suite.get("failures")} failures, {suite.get("errors")} errors, {suite.get("skipped")} skipped')
+          print(f'Total: {total} tests, {failures} failures, {errors} errors, {skipped} skipped')
+          if errors or failures:
+              raise SystemExit(1)
+          PY

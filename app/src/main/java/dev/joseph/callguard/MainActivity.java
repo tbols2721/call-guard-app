@@ -76,12 +76,24 @@ public final class MainActivity extends InboxActivity {
         return "";
     }
 
+    private static boolean hasTextRules(BlockStore.Entry rule) {
+        return rule != null && (rule.outboundText || rule.inboundText || rule.privateMessages);
+    }
+
     private String textWarning(BlockStore.Entry rule) {
-        if (messaging == Readiness.ACTIVE
-                || !(rule.outboundText || rule.inboundText || rule.privateMessages)) return "";
+        if (messaging == Readiness.ACTIVE || !hasTextRules(rule)) return "";
         return messaging == Readiness.PERMISSIONS
-                ? "SMS permissions are incomplete."
-                : "Text rules are saved only. Your default messaging app handles texts.";
+                ? "Text protection is not verified: Call Guard is the default SMS app but messaging"
+                        + " permissions are incomplete."
+                : "Text rules are saved only. They do not block incoming or outgoing texts in"
+                        + " your current SMS app.";
+    }
+
+    private void reviewSmsBlocking() {
+        // Open diagnostics only. Requesting the Android role always needs a separate owner choice.
+        showSetup = true;
+        showSmsOptions = true;
+        render();
     }
 
     private static String describeCall(boolean block, Readiness coverage) {
@@ -336,6 +348,28 @@ public final class MainActivity extends InboxActivity {
                     15);
             ui.button(page, "Change default SMS app", this::openDefaultApps);
         }
+        if (messaging != Readiness.ACTIVE) {
+            boolean permissions = messaging == Readiness.PERMISSIONS;
+            ui.text(
+                    page,
+                    permissions ? "SMS protection needs permissions" : "Automatic SMS blocking is off",
+                    20);
+            ui.text(
+                    page,
+                    permissions
+                            ? "Call Guard is the default SMS app, but required permissions are"
+                                    + " missing. Do not rely on text protection until Android setup"
+                                    + " is complete."
+                            : messaging == Readiness.UNAVAILABLE
+                                    ? "Android does not offer the SMS role in this profile. Call"
+                                            + " Guard cannot enforce its saved text rules here."
+                                    : "Your current SMS app handles messages. Call Guard cannot"
+                                            + " stop its outgoing texts or intercept its incoming"
+                                            + " texts. Google Messages has its own manual incoming"
+                                            + " sender blocks; they do not enforce outgoing rules.",
+                    15);
+            ui.button(page, "Review SMS blocking", this::reviewSmsBlocking);
+        }
         ui.button(
                 page,
                 showSetup ? "Hide Android setup" : "Manage Android setup",
@@ -418,6 +452,12 @@ public final class MainActivity extends InboxActivity {
                 String textWarning = textWarning(e);
                 if (!textWarning.isEmpty()) ui.text(card, textWarning, 15);
                 googleSenders.addTo(card, e);
+                if (!textWarning.isEmpty() && messaging == Readiness.MISSING)
+                    ui.text(
+                            card,
+                            "To enforce Call Guard's SMS rules, review SMS blocking above."
+                                    + " The Google Messages control is manual and incoming only.",
+                            14);
                 if (wait > 0) {
                     ui.text(
                             card,
@@ -504,15 +544,21 @@ public final class MainActivity extends InboxActivity {
                         else queued = store.change(old, target);
                         if (editor != null) editor.dismiss();
                         readSetup();
-                        boolean needsSetup =
+                        boolean needsCallSetup =
                                 target != null
                                         && ((target.outbound && outgoing != Readiness.ACTIVE)
                                                 || (target.inbound
                                                         && incoming != Readiness.ACTIVE));
-                        if (needsSetup) showSetup = true;
+                        boolean needsTextSetup = hasTextRules(target)
+                                && messaging != Readiness.ACTIVE;
+                        if (needsCallSetup || needsTextSetup) showSetup = true;
+                        if (needsTextSetup) showSmsOptions = true;
                         render();
                         if (queued) ui.note("Change scheduled. You can cancel it while waiting.");
-                        else if (needsSetup)
+                        else if (needsTextSetup)
+                            ui.note("Rule saved. Text protection is inactive in Call Guard;"
+                                    + " review SMS blocking and Android permissions.");
+                        else if (needsCallSetup)
                             ui.note("Rule saved. Finish Android setup to enable protection.");
                         else ui.note(target == null ? "Rule removed." : "Rule saved.");
                     } catch (RuntimeException ex) {
@@ -760,8 +806,11 @@ public final class MainActivity extends InboxActivity {
                 form,
                 messaging == Readiness.ACTIVE
                         ? "Blocked incoming SMS go to Filtered without an ordinary notification."
-                        : "Text blocking and private SMS routing are inactive. Texts stay with your"
-                                + " default messaging app.",
+                        : messaging == Readiness.PERMISSIONS
+                                ? "Call Guard holds the SMS role but required permissions are"
+                                        + " incomplete. Do not rely on text protection."
+                                : "Text rules are saved only. They do not block incoming or"
+                                        + " outgoing texts in your current default SMS app.",
                 14);
         Switch priv =
                 ui.toggle(

@@ -93,9 +93,7 @@ final class MmsInbox {
     }
 
     static TextPolicy.Route inboundRoute(List<BlockStore.Entry> rules, String from) {
-        return "Unknown sender".equals(from)
-                ? TextPolicy.Route.PRIVATE
-                : TextPolicy.decide(rules, from, BlockStore.Direction.INBOUND);
+        return TextPolicy.inboundRoute(rules, from);
     }
 
     private static boolean hasPrivateMember(

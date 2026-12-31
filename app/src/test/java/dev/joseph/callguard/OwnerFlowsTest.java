@@ -650,6 +650,55 @@ public class OwnerFlowsTest {
     }
 
     @Test
+    public void savingInactiveSmsRuleShowsSetupWithoutChangingDefault() throws Exception {
+        RoleManager roles = context.getSystemService(RoleManager.class);
+        shadowOf(roles).addAvailableRole(RoleManager.ROLE_SMS);
+        shadowOf(roles).addAvailableRole(RoleManager.ROLE_CALL_REDIRECTION);
+        shadowOf(roles).addHeldRole(RoleManager.ROLE_CALL_REDIRECTION);
+        org.robolectric.shadows.ShadowTelephony.ShadowSms.setDefaultSmsPackage(
+                GoogleSenderControls.PACKAGE);
+        BlockStore store = new BlockStore(context);
+        store.add("Fixture", NUMBER, "US", true, false, false);
+        MainActivity a = home();
+        assertNotNull(label(a.getWindow(), "Automatic SMS blocking is off"));
+        assertNotNull(label(a.getWindow(), "Review SMS blocking"));
+        assertNull(label(a.getWindow(), "Set up carrier messages"));
+        press(a.getWindow(), "Block inbound texts");
+        submitPin(PIN);
+        until(() -> store.load().get(0).inboundText);
+        assertNotNull(label(a.getWindow(), "Set up carrier messages"));
+        assertNotNull(label(a.getWindow(), "Automatic SMS blocking is off"));
+        assertFalse(roles.isRoleHeld(RoleManager.ROLE_SMS));
+        assertNull(shadowOf(a).peekNextStartedActivityForResult());
+        assertEquals(GoogleSenderControls.PACKAGE,
+                android.provider.Telephony.Sms.getDefaultSmsPackage(a));
+        assertEquals(BlockStore.SenderReport.UNKNOWN, store.senderReport(NUMBER));
+        press(a.getWindow(), "Set up carrier messages");
+        press(dialog().getWindow(), "Cancel");
+        assertFalse(roles.isRoleHeld(RoleManager.ROLE_SMS));
+        assertNull(shadowOf(a).peekNextStartedActivityForResult());
+    }
+
+    @Test
+    public void smsRoleWithoutPermissionsIsNotShownAsActiveProtection() throws Exception {
+        RoleManager roles = context.getSystemService(RoleManager.class);
+        shadowOf(roles).addAvailableRole(RoleManager.ROLE_SMS);
+        shadowOf(roles).addHeldRole(RoleManager.ROLE_SMS);
+        shadowOf(RuntimeEnvironment.getApplication())
+                .denyPermissions(android.Manifest.permission.RECEIVE_SMS);
+        new BlockStore(context).add("Fixture", NUMBER, "US", false, true, false);
+        MainActivity a = home();
+        assertNotNull(label(a.getWindow(), "SMS protection needs permissions"));
+        assertNotNull(label(a.getWindow(), "Review SMS blocking"));
+        assertNull(label(a.getWindow(), "Open messages"));
+        press(a.getWindow(), "Review SMS blocking");
+        assertNotNull(label(a.getWindow(), "Review messaging permissions"));
+        assertNull(label(a.getWindow(), "Set up carrier messages"));
+        assertNull(shadowOf(a).peekNextStartedActivityForResult());
+        assertTrue(roles.isRoleHeld(RoleManager.ROLE_SMS));
+    }
+
+    @Test
     public void googleSenderSwitchRequiresExternalActionAndExplicitReport() throws Exception {
         BlockStore store = new BlockStore(context);
         store.add("Sender", NUMBER, "US", true, false, false);

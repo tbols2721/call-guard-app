@@ -19,6 +19,25 @@ final class TextPolicy {
         return entry.privateMessages ? Route.PRIVATE : Route.SHARED;
     }
 
+    /**
+     * Treat an absent sender as unidentifiable, not as a confirmed allowed phone number.
+     * Keep its contents in Private for owner review, with no shared-provider copy or alert.
+     * Known short codes and alphanumeric sender IDs are still allowed: current rules only
+     * support full telephone numbers and cannot match those identifiers.
+     */
+    static Route inboundRoute(List<BlockStore.Entry> rules, String sender) {
+        return "Unknown sender".equals(sender)
+                ? Route.PRIVATE
+                : decide(rules, sender, BlockStore.Direction.INBOUND);
+    }
+
+    /** Never create a shared copy during a retry after the privacy decision or SMS role changes. */
+    static boolean canPublishIncoming(Route current, String storedSection, String uri,
+                                      boolean defaultSmsApp) {
+        return defaultSmsApp && current == Route.SHARED
+                && "SHARED".equals(storedSection) && uri == null;
+    }
+
     static void checkAllOutbound(List<BlockStore.Entry> rules, List<String> numbers) {
         for (String number : numbers) {
             if (decide(rules, number, BlockStore.Direction.OUTBOUND) == Route.BLOCKED)
@@ -51,7 +70,9 @@ final class TextPolicy {
     }
 
     static String sender(String address) {
-        if (address == null || address.isEmpty()) return "Unknown sender";
+        if (address == null || address.codePoints().allMatch(
+                cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp)))
+            return "Unknown sender";
         try {
             return destination(address);
         } catch (IllegalArgumentException ignored) {

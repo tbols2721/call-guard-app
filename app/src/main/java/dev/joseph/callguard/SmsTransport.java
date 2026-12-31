@@ -33,7 +33,10 @@ final class SmsTransport {
     }
 
     static TextPolicy.Route route(Context c, String address, BlockStore.Direction direction) {
-        return TextPolicy.decide(new BlockStore(c).load(), address, direction);
+        java.util.List<BlockStore.Entry> rules = new BlockStore(c).load();
+        return direction == BlockStore.Direction.INBOUND
+                ? TextPolicy.inboundRoute(rules, address)
+                : TextPolicy.decide(rules, address, direction);
     }
 
     static String fingerprint(Intent i, String type) throws Exception {
@@ -54,7 +57,7 @@ final class SmsTransport {
 
     static void receive(Context c, Intent i) throws Exception {
         SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(i);
-        if (parts == null || parts.length == 0)
+        if (parts == null || parts.length == 0 || parts[0] == null)
             throw new IllegalArgumentException("Missing message.");
         String from = TextPolicy.sender(parts[0].getOriginatingAddress());
         StringBuilder body = new StringBuilder();
@@ -84,11 +87,13 @@ final class SmsTransport {
             AttemptLog.record(c, AttemptLog.Kind.IN_TEXT);
         MessageStore.Item saved = db.one(id);
         // A retry uses the original privacy decision. Never publish a previously private row.
-        if (route == TextPolicy.Route.SHARED
-                && "SHARED".equals(saved.data.optString("section"))
-                && saved.publicUri == null) {
+        if (TextPolicy.canPublishIncoming(
+                route, saved.data.optString("section"), saved.publicUri, isDefault(c))) {
             writeShared(c, saved, Telephony.Sms.MESSAGE_TYPE_INBOX);
-            if (inserted) MessageAlerts.ordinary(c);
+            // A prior attempt may have saved the encrypted row but failed to copy it to the
+            // provider. Alert after that copy succeeds, even on retry; an already-published
+            // row has a URI and never enters this branch again.
+            MessageAlerts.ordinary(c);
         }
     }
 
