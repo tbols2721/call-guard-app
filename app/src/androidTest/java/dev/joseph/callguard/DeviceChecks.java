@@ -455,6 +455,10 @@ public final class DeviceChecks extends Instrumentation {
     }
 
     private void pin(String button) {
+        pin(button, "Find PIN prompt");
+    }
+
+    private void pin(String button, String stage) {
         awaitUi(
                 () -> {
                     EditText input = (EditText) current(EditText.class, "App PIN", true);
@@ -462,7 +466,7 @@ public final class DeviceChecks extends Instrumentation {
                     input.setText(PIN);
                     return true;
                 },
-                "Find PIN prompt");
+                stage);
         click(button);
     }
 
@@ -582,13 +586,16 @@ public final class DeviceChecks extends Instrumentation {
         BlockStore.Entry before = rules.load().get(0);
         MainActivity home = (MainActivity) startActivitySync(
                 new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        pin("Unlock");
-        awaitUi(home::ownerPresent, "Legacy protected session opens");
+        pin("Unlock", "Dashboard: legacy protected entry PIN prompt");
+        awaitUi(() -> home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Legacy protected session opens");
         require(!home.isStandardMode(), "No silent downgrade from legacy protected mode");
         click("Security settings");
         click("Use ordinary mode");
-        pin("Confirm");
-        awaitUi(() -> home.isStandardMode() && home.ownerPresent(), "Explicit ordinary mode");
+        pin("Confirm", "Dashboard: authenticate protected-to-ordinary mode change");
+        awaitUi(() -> home.isStandardMode() && home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null, "Explicit ordinary mode");
         awaitUi(() -> current(TextView.class, "Your rules", false) != null, "Show ordinary rules");
         require(current(android.widget.Switch.class, "Block outbound calls", false) == null,
                 "Rule controls collapsed by default");
@@ -606,25 +613,43 @@ public final class DeviceChecks extends Instrumentation {
         click("Private rules");
         awaitUi(() -> current(EditText.class, "App PIN", true) != null, "Private rules still require PIN");
         click("Cancel");
-        require(current(TextView.class, "Add private rule", false) == null, "Cancel does not reveal private rules");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null,
+                "Dashboard: cancel closes actual private PIN dialog");
+        waitForIdleSync();
+        awaitUi(() -> home.ownerPresent()
+                && current(TextView.class, "Your rules", false) != null
+                && current(TextView.class, "Add private rule", false) == null,
+                "Dashboard: cancel preserves ordinary rules, not private rules");
         click("Security settings");
-        pin("Confirm");
+        pin("Confirm", "Dashboard: fresh security settings PIN after private cancellation");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null
+                && current(TextView.class, "Protect every session", false) != null,
+                "Dashboard: authenticated ordinary-mode security screen");
         click("Protect every session");
-        pin("Confirm");
+        pin("Confirm", "Dashboard: authenticate ordinary-to-protected mode change");
         awaitUi(() -> !home.isStandardMode() && !home.ownerPresent()
                 && current(EditText.class, "App PIN", true) != null, "Protected mode immediate re-lock");
-        pin("Unlock");
-        awaitUi(home::ownerPresent, "Retained PIN can unlock protected mode");
+        pin("Unlock", "Dashboard: retained PIN prompt after protected-mode lock");
+        awaitUi(() -> home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Retained PIN can unlock protected mode");
         require(!home.repeatPin(), "Retain previous single-session preference");
         click("Security settings");
         click("Use ordinary mode");
-        pin("Confirm");
-        awaitUi(() -> home.isStandardMode() && home.ownerPresent(), "Choose ordinary mode again for isolated screenshot");
+        pin("Confirm", "Dashboard: authenticate second protected-to-ordinary change");
+        awaitUi(() -> home.isStandardMode() && home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Choose ordinary mode again for isolated screenshot");
         click("Security settings");
-        pin("Confirm");
+        pin("Confirm", "Dashboard: fresh security PIN before screenshot setting");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null
+                && current(TextView.class, "Allow screenshots for testing", false) != null,
+                "Dashboard: authenticated screenshot settings screen");
         click("Allow screenshots for testing");
-        pin("Confirm");
-        awaitUi(home::screenshotsAllowed, "Explicit synthetic screenshot consent");
+        pin("Confirm", "Dashboard: separately authenticate synthetic screenshot setting");
+        awaitUi(() -> home.screenshotsAllowed()
+                && current(EditText.class, "App PIN", true) == null,
+                "Explicit synthetic screenshot consent");
         click("Back to rules");
         awaitUi(() -> current(TextView.class, "Your rules", false) != null, "Dashboard ready");
         verifyCapture(true);
