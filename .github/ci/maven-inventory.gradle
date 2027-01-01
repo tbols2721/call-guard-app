@@ -14,7 +14,12 @@ gradle.projectsEvaluated {
                     throw new GradleException("Incomplete resolution of ${name}")
                 }
                 def ids = result.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
-                if (!ids) throw new GradleException("No modules resolved for ${name}")
+                // The platform-only instrumentation harness has no external test library.
+                // Still resolve that configuration and fail for any unresolved selector.
+                if (!ids && name != 'debugAndroidTestRuntimeClasspath') {
+                    throw new GradleException("No modules resolved for ${name}")
+                }
+                println("${name}: ${ids.size()} external modules")
                 ids.each { coords.add("${it.group}:${it.module}@${it.version}".toString()) }
             }
             def file = new File(app.providers.gradleProperty('ciInventory').get())
