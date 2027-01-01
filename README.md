@@ -4,7 +4,7 @@
 
 ## Android
 
-**Source edition · version 0.10.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
+**Source edition · version 0.11.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
 
 **Prototype limitations:** The recorded checks used host tests and isolated emulators. Carrier delivery, stock Google Messages behavior and the target physical Pixel require separate handset verification. Do not rely on this app as the sole means of blocking calls or messages. Test on a spare phone or disposable emulator first.
 
@@ -86,7 +86,11 @@ Open **Attempt log**. Logging starts off. Choose 1, 7 or 30 days to record the t
 - **Allow screenshots for testing** remains off on new installs. Changing this setting requires the app PIN; PIN prompts and locked screens remain protected. An explicitly enabled setting can expose unlocked screens in screenshots or recordings.
 - Neither mode replaces the Android screen lock or provides tamper-resistant parental controls. A person with access to an unlocked phone in ordinary mode can change routine rules. Android device credentials and biometrics are not integrated in this candidate.
 
-The 0.10.0 source preserves the existing signing identity; the published APK remains unchanged until the protected release workflow succeeds. See [validation](VALIDATION.md) for the distinction between host checks and installed-device verification.
+The 0.11.0 source preserves the existing signing identity; the published APK remains unchanged until the protected release workflow succeeds. See [validation](VALIDATION.md) for the distinction between host checks and installed-device verification.
+
+## Release history
+
+Open **What's new** on the rules dashboard. The history and [repository changelog](CHANGELOG.md) are generated from the same local data used for GitHub release notes. The iPhone companion shows its separate source-only history.
 
 ## Updating a locally built installation
 

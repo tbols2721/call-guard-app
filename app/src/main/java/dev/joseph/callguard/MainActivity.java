@@ -16,7 +16,7 @@ public final class MainActivity extends InboxActivity {
     private BlockStore store;
     private GoogleSenderControls googleSenders;
     private RoleManager roles;
-    private boolean showSetup, showSmsOptions, privateView, logView, developerView, inboxView;
+    private boolean showSetup, showSmsOptions, privateView, logView, developerView, inboxView, historyView;
     private String ruleSearch = "";
     private String expandedRule;
     private static final int REQUEST_ROLE = 29;
@@ -133,6 +133,7 @@ public final class MainActivity extends InboxActivity {
     protected void closed() {
         super.closed();
         developerView = false;
+        historyView = false;
         inboxView = false;
         privateView = false;
         logView = false;
@@ -152,6 +153,7 @@ public final class MainActivity extends InboxActivity {
         if (inboxView) super.closed();
         inboxView = false;
         developerView = false;
+        historyView = false;
         privateView = false;
         logView = false;
         ruleSearch = "";
@@ -163,7 +165,7 @@ public final class MainActivity extends InboxActivity {
     private android.window.OnBackInvokedCallback backCallback;
 
     private boolean hasParentScreen() {
-        return ownerPresent() && (inboxView || developerView || privateView || logView);
+        return ownerPresent() && (inboxView || developerView || privateView || logView || historyView);
     }
 
     private void updateBackNavigation() {
@@ -193,6 +195,13 @@ public final class MainActivity extends InboxActivity {
         updateBackNavigation();
         LinearLayout page = ui.page();
         refresh.removeCallbacks(refreshRules);
+        if (historyView) {
+            ui.header(page, "What's new", this::lockNow);
+            ui.button(page, "Back to rules", this::backToRules);
+            ui.section(page, "Release history");
+            ui.text(page, ReleaseHistory.TEXT, 16);
+            return;
+        }
         if (developerView) {
             developerSettings(page);
             return;
@@ -259,6 +268,7 @@ public final class MainActivity extends InboxActivity {
                     if (isStandardMode()) confirmSensitive("Open security settings", openSettings);
                     else openSettings.run();
                 });
+        ui.button(page, "What's new", () -> { historyView = true; render(); });
         try {
             String error = store.getLastError();
             if (error != null) ui.text(page, error, 14);
