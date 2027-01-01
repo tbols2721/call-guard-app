@@ -1243,21 +1243,31 @@ public class OwnerFlowsTest {
         AlertDialog editor = dialog();
         field(editor.getWindow(), "Phone number").setText(NUMBER);
         editor.getButton(-1).performClick();
-        assertNull(label(dialog().getWindow(), "App PIN"));
-        assertTrue(new BlockStore(context).load().isEmpty());
-        dialog().getButton(-1).performClick();
-        until(() -> new BlockStore(context).load().size() == 1);
-        assertFalse(new PinStore(context).configured());
-        press(a.getWindow(), "Private rules");
         AlertDialog gate = dialog();
         assertNotNull(field(gate.getWindow(), "New app PIN, 6–12 digits"));
+        assertTrue(new BlockStore(context).load().isEmpty());
         gate.getButton(-2).performClick();
-        assertNull(label(a.getWindow(), "Add private rule"));
-        press(a.getWindow(), "Private rules");
+        assertTrue(new BlockStore(context).load().isEmpty());
+        // Reopen the same editor if it remains visible, otherwise start another add.
+        if (!editor.isShowing()) {
+            press(a.getWindow(), "Add number");
+            editor = dialog();
+            field(editor.getWindow(), "Phone number").setText(NUMBER);
+        }
+        editor.getButton(-1).performClick();
         gate = dialog();
         field(gate.getWindow(), "New app PIN, 6–12 digits").setText(PIN);
         field(gate.getWindow(), "Confirm new app PIN").setText(PIN);
         gate.getButton(-1).performClick();
+        until(() -> new BlockStore(context).load().size() == 1);
+        assertTrue(new PinStore(context).configured());
+        press(a.getWindow(), "Private rules");
+        gate = dialog();
+        assertNotNull(field(gate.getWindow(), "App PIN"));
+        gate.getButton(-2).performClick();
+        assertNull(label(a.getWindow(), "Add private rule"));
+        press(a.getWindow(), "Private rules");
+        submitPin(PIN);
         until(() -> label(a.getWindow(), "Add private rule") != null);
         assertTrue(new PinStore(context).configured());
         press(a.getWindow(), "Back to ordinary rules");
@@ -1320,4 +1330,41 @@ public class OwnerFlowsTest {
         assertNull(label(a.getWindow(), "Private fixture"));
     }
 
+
+    @Test
+    public void ordinaryNumberEditorRequiresSamePinBeforeAnyMembershipLookup() throws Exception {
+        BlockStore store = new BlockStore(context);
+        String privateNumber = NUMBER;
+        String visible = "+12025550123";
+        String absent = "+12025550124";
+        store.add(new BlockStore.Entry("Private fixture", java.util.List.of(privateNumber), "US",
+                true, true, true, true, true, 30));
+        store.add("Visible fixture", visible, "US", true, false, false);
+        new PinStore(context).authenticate(PIN.toCharArray(), true);
+        context.getSharedPreferences("screen_capture", Context.MODE_PRIVATE).edit()
+                .putString(AccessPolicy.PREF, "standard").commit();
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue(a.ownerPresent());
+        for (String candidate : java.util.List.of(privateNumber, absent)) {
+            for (String action : java.util.List.of("Add number", "Edit rule")) {
+                press(a.getWindow(), action);
+                AlertDialog editor = dialog();
+                field(editor.getWindow(), "Phone number").setText(candidate);
+                editor.getButton(-1).performClick();
+                AlertDialog auth = dialog();
+                assertNotNull(field(auth.getWindow(), "App PIN"));
+                auth.getButton(-2).performClick();
+                if (editor.isShowing()) editor.dismiss();
+                assertEquals(2, store.load().size());
+                assertTrue(BlockStore.find(store.load(), privateNumber).privateMessages);
+                assertNotNull(BlockStore.find(store.load(), visible));
+            }
+            press(a.getWindow(), "Check number without calling");
+            AlertDialog checker = dialog();
+            field(checker.getWindow(), "Phone number").setText(candidate);
+            press(checker.getWindow(), "Check");
+            assertNotNull(label(checker.getWindow(), "No ordinary rule is shown for this number."));
+            checker.dismiss();
+        }
+    }
 }

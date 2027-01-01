@@ -625,7 +625,9 @@ public final class MainActivity extends InboxActivity {
                 };
         boolean privateChange = (old != null && old.privateMessages)
                 || (target != null && target.privateMessages);
-        if (isStandardMode() && privateChange) requirePin(confirmation, change);
+        // Every editor save can introduce or replace a number. Gate uniformly before
+        // consulting global duplicate rules, regardless of the entered number or private flag.
+        if (isStandardMode() && (privateChange || editor != null)) requirePin(confirmation, change);
         else confirmAction(confirmation, target == null, change);
     }
 

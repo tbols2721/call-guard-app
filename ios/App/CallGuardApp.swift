@@ -15,6 +15,7 @@ final class RulesModel: ObservableObject {
     @Published private(set) var storage = "Checking local rule storage…"
     @Published private(set) var calls = "Call blocking status unknown."
     @Published private(set) var callEnabled: Bool?
+    @Published private(set) var checkingCalls = false
     private var statusGeneration = 0
     @Published private(set) var reload = "Reload call rules after every edit."
     @Published private(set) var busy = false
@@ -38,10 +39,14 @@ final class RulesModel: ObservableObject {
         statusGeneration += 1
         let generation = statusGeneration
         callEnabled = nil
+        checkingCalls = false
         guard let id = directoryIdentifier else { calls = "Call Directory configuration unavailable."; return }
+        checkingCalls = true
+        calls = "Checking Call Directory status…"
         CXCallDirectoryManager.sharedInstance.getEnabledStatusForExtension(withIdentifier: id) { status, error in
             Task { @MainActor in
                 guard self.statusGeneration == generation else { return }
+                self.checkingCalls = false
                 if error != nil { self.calls = "Cannot verify Call Directory status."; return }
                 switch status {
                 case .enabled:
@@ -217,7 +222,7 @@ struct RulesView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Your protection").font(.headline).accessibilityAddTraits(.isHeader)
                     card {
-                        Label(model.callEnabled == true ? "Call Directory enabled" :
+                        Label(model.checkingCalls ? "Checking call status…" : model.callEnabled == true ? "Call Directory enabled" :
                                 model.callEnabled == false ? "Call protection off" : "Call status unknown",
                               systemImage: model.callEnabled == true ? "shield.checkered" : "shield")
                             .font(.title3.weight(.semibold))
@@ -251,8 +256,8 @@ struct RulesView: View {
                     ForEach(filteredRules) { rule in
                         card {
                             Text(rule.number.value).font(.title3.monospacedDigit())
-                            Text([rule.blockCalls ? "Incoming calls blocked" : nil,
-                                  rule.filterMessages ? "Eligible SMS/MMS to Junk" : nil]
+                            Text([rule.blockCalls ? "Saved incoming call block" : nil,
+                                  rule.filterMessages ? "Saved eligible SMS/MMS filter" : nil]
                                 .compactMap { $0 }.joined(separator: " · "))
                                 .font(.subheadline).foregroundStyle(.secondary)
                             fullButton("Edit rule") { draft = RuleDraft(rule) }

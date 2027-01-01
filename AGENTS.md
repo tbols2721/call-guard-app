@@ -9,3 +9,4 @@ Read README.md, BUILDING.md, VALIDATION.md and ios/README.md before changes.
 - Keep security and regression workflows enabled. Never commit SMS content, real phone numbers, logs with personal data, signing keys, local.properties, or build output. Use synthetic numbers and test keys. Do not install, change default apps, sign, or release without authorization.
 
 - Preserve the existing PIN-protected mode on upgrade. Ordinary navigation requires an explicit owner choice and an unlocked device; sensitive areas and mode changes retain app PIN authentication. Do not implement OS-level privileges or imply GrapheneOS features are available to a stock Android app.
+- Require fresh app PIN approval uniformly for all Standard-mode rule editor saves before querying global duplicate membership. Do not vary this gate by the entered number.
