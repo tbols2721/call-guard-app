@@ -1,0 +1,56 @@
+name: Security checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan exact tracked snapshot for secrets (redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(mktemp -d)
+          snapshot=$(mktemp -d)
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$tools/archive"
+          (cd "$tools" && echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  archive' | sha256sum --check --strict)
+          tar -xzf "$tools/archive" -C "$tools" gitleaks
+          git archive HEAD | tar -xf - -C "$snapshot"
+          cd "$tools"
+          ./gitleaks dir --redact=100 --no-banner --ignore-gitleaks-allow "$snapshot"
+      - name: Validate trusted Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: source
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Resolve production and test Maven coordinates
+        run: >-
+          ./gradlew --no-daemon --no-configuration-cache --console=plain
+          --init-script .github/ci/maven-inventory.gradle
+          -PciInventory="$RUNNER_TEMP/components.json"
+          :app:writeCiMavenInventory
+      - name: Test gate decisions
+        run: python3 -B -m unittest discover -s .github/ci -p 'test_*.py'
+      - name: Check resolved components against GitHub advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/ci/check-advisories.py "$RUNNER_TEMP/components.json"
