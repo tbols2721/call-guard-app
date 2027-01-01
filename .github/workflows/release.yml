@@ -91,6 +91,10 @@ jobs:
             --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD \
             --out "$fixtures/synthetic.apk" "$candidate"
           check "$fixtures/synthetic.apk" "$VERSION" "$CODE" "$fixtures/cert.sha256"
+          # Inspect v2 coverage independently from the manifest SDK range.
+          # This does not mean Call Guard supports or runs on API 24.
+          "$tools/apksigner" verify --min-sdk-version 24 --verbose "$fixtures/synthetic.apk" | \
+            grep -E '^Verified using v2 scheme .*: true$'
           if check "$fixtures/synthetic.apk" "$VERSION" "$CODE" release/signing-cert.sha256; then echo 'Wrong signer accepted'; exit 1; fi
           if check "$fixtures/synthetic.apk" 99.99.99 "$CODE" "$fixtures/cert.sha256"; then echo 'Wrong version accepted'; exit 1; fi
           if check "$fixtures/synthetic.apk" "$VERSION" "$((CODE+1))" "$fixtures/cert.sha256"; then echo 'Wrong version code accepted'; exit 1; fi
