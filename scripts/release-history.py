@@ -32,10 +32,15 @@ def version(value):
 
 
 def line(value):
-    require(isinstance(value, str) and 0 < len(value) <= 500 and value.isascii()
-            and all(32 <= ord(c) <= 126 for c in value)
-            and value.strip() == value and not any(c in value for c in '`<>\\'),
-            'Invalid note text')
+    # This text is rendered as Markdown in a public GitHub release. The same
+    # unmodified words are presented in native offline views. Permit ordinary
+    # prose punctuation, never links, mentions, markup or Markdown block syntax.
+    require(isinstance(value, str) and 0 < len(value) <= 500 and
+            re.fullmatch(r"""[A-Za-z0-9][A-Za-z0-9 .,:;!?'"()/+&-]*""", value)
+            and value.strip() == value and not re.match(r"^[0-9]+[.)] ", value) and
+            not re.search(r"(?i)(?:[a-z][a-z0-9+.-]*://|\b(?:www\.|mailto:)|"
+                          r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63}\b)", value),
+            'Invalid plain-text note')
 
 
 def load(root):

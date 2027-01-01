@@ -56,6 +56,41 @@ class HistoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 history.load(root)
 
+    def test_all_note_fields_reject_active_text(self):
+        original = history.load(ROOT)
+        invalid = [
+            "[link](https://example.test)", "Image ![x](https://example.test)",
+            "Use **bold**", "Use _italic_", "Use ~~strike~~", "Ping @someone",
+            "Visit HTTPS://example.test", "Visit WWW.example.test",
+            "Visit example.test", "Run javascript://example.test", "Try mailto:person",
+            "Leading # heading", "Hidden\x1f", "Delete\x7f", "Hidden\u202e",
+            "New\nline", "Tab\ttext", "- list", "1. item at top",
+        ]
+        for text in invalid:
+            with self.subTest(text=repr(text)):
+                with self.assertRaises(ValueError):
+                    history.line(text)
+        for text in ["What's new, version 0.11.0 (build 17).",
+                     "SMS/MMS & calls: local-first!", "Use +1 for country code."]:
+            history.line(text)
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for name in ['release/history.json', 'app/build.gradle', 'ios/App/Info.plist',
+                         'ios/CallDirectory/Info.plist', 'ios/MessageFilter/Info.plist']:
+                (root/name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT/name, root/name)
+            for field in ['android', 'ios', 'android_limit', 'ios_limit']:
+                for text in invalid:
+                    doc = json.loads(json.dumps(original))
+                    if field.endswith('_limit'):
+                        doc[field] = text
+                    else:
+                        doc[field][0]['changes'][0] = text
+                    (root/'release/history.json').write_text(json.dumps(doc))
+                    with self.subTest(field=field, text=repr(text)):
+                        with self.assertRaises(ValueError):
+                            history.load(root)
+
     def test_generated_drift(self):
         doc = history.load(ROOT)
         with tempfile.TemporaryDirectory() as directory:
