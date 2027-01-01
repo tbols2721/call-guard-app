@@ -1,5 +1,6 @@
 name: Security checks
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -44,7 +45,7 @@ jobs:
           java-version: '25'
       - name: Resolve production and test Maven coordinates
         run: >-
-          ./gradlew --no-daemon --no-configuration-cache --console=plain
+          ./scripts/ci-gradle.sh --no-daemon --no-configuration-cache --console=plain
           --init-script .github/ci/maven-inventory.gradle
           -PciInventory="$RUNNER_TEMP/components.json"
           :app:writeCiMavenInventory

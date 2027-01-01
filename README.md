@@ -4,7 +4,7 @@
 
 ## Android
 
-**Source edition · version 0.8.0.** This repository contains app source, local build instructions and synthetic tests. It does not include downloadable APKs, release signing keys, or the earlier release history. Build a local debug APK with [BUILDING.md](BUILDING.md).
+**Source edition · version 0.9.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
 
 **Prototype limitations:** The recorded checks used host tests and isolated emulators. Carrier delivery, stock Google Messages behavior and the target physical Pixel require separate handset verification. Do not rely on this app as the sole means of blocking calls or messages. Test on a spare phone or disposable emulator first.
 
@@ -88,7 +88,7 @@ Anyone holding an unlocked session with repeated PIN prompts turned off can chan
 
 ## Updating a locally built installation
 
-Android accepts an in-place update only when the package ID and signing identity are compatible. A local debug build is for development and is not signed with the earlier release key. Do not uninstall an existing app merely to test this source: uninstalling removes its local PIN, rules and message history. Use a separate disposable emulator or spare device instead. For updates to your own local debug builds, keep the same signing key, use a compatible version, unlock the app once and test both allowed and blocked numbers.
+Android accepts an in-place update only when the package ID and signing identity are compatible. Version 0.9.0 starts a separate public signing lineage. It cannot update an earlier installation signed with a different certificate. A local debug build is for development and uses a separate preview package and local development key. Do not uninstall an existing app merely to test this source: uninstalling removes its local PIN, rules and message history. Use a separate disposable emulator or spare device instead. For updates to your own local debug builds, keep the same signing key, use a compatible version, unlock the app once and test both allowed and blocked numbers.
 
 ## What the phone enforces
 

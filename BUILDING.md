@@ -79,7 +79,9 @@ absolute path. The dependency version must match the version in `app/build.gradl
 
 ## Local builds and signing
 
-`./gradlew :app:assembleRelease` builds an unsigned release variant. This source edition does not read release key properties, create a release key, publish a release, or bundle an APK. The Gradle debug variant uses application ID `dev.joseph.callguard.preview` and Android's local development signing configuration. It is for development and instrumentation tests only. Keep your own future signing keys outside the project; signing identity and package ID determine Android update compatibility.
+`./gradlew :app:assembleRelease` builds an unsigned release variant. Gradle never reads production signing credentials. The protected GitHub release workflow signs the exact unsigned APK from its tested main commit. It publishes `CallGuard.apk`, `CallGuard.apk.sha256` and `release-metadata.json` only after all SMS, quarantine emulator, iPhone unsigned build, security, APK version and signer gates pass. See [release/README.md](release/README.md) for the release policy, signing environment and recovery procedure.
+
+The Gradle debug variant uses application ID `dev.joseph.callguard.preview` and Android's local development signing configuration. It is for development and instrumentation tests only. Public version 0.9.0 starts a new signing identity. It cannot upgrade an old APK signed by a different identity. Do not uninstall the old application to test a new one; uninstalling destroys local data.
 
 ## Installation
 
