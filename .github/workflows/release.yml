@@ -19,16 +19,20 @@ jobs:
   # workflows run unconditionally and this workflow adds only the signer test.
   # Serialize main Gradle consumers to reduce dependency-repository bursts.
   sms:
+    name: Release gate - SMS
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/sms-regression.yml
   quarantine:
+    name: Release gate - quarantine
     if: github.event_name != 'pull_request'
     needs: sms
     uses: ./.github/workflows/quarantine-regression.yml
   ios:
+    name: Release gate - iOS
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ios-companion.yml
   security:
+    name: Release gate - security
     if: github.event_name != 'pull_request'
     needs: quarantine
     uses: ./.github/workflows/security.yml
