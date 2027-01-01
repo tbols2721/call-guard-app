@@ -148,3 +148,9 @@ From the repository root, run the following command. The first run downloads Rob
 ```
 
 The test sends five synthetic call requests through the Android 17 framework on the host and checks each reply. It covers blocked, unlisted and inbound-only destinations, post-dial digits, a caller-ID prefix and unreadable rules. A two-phone test on the same carrier is still needed to verify that a blocked call never reaches the receiving handset.
+
+## Security checks
+
+On pull requests and pushes to `main`, **Security checks** scans the exact tracked tree with checksum-pinned [Gitleaks](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1). Its output is redacted. This is a snapshot check, not a scan of deleted Git history. The job also verifies the Gradle wrapper JAR. The distribution ZIP has a separate SHA-256 in `gradle/wrapper/gradle-wrapper.properties`.
+
+A read-only job resolves Android release, unit-test, and instrumentation-test runtime graphs. It checks exact Maven coordinates, including transitives, against [GitHub’s advisory database](https://docs.github.com/en/rest/security-advisories/global-advisories). Unresolved modules, failed API calls, known malware, and active reviewed high/critical advisories fail the check. No source or application data is sent in advisory queries. Build plugins, toolchains and the OS are outside the runtime graph. The current Swift package declares no external packages. Dependabot proposes Gradle and Actions updates weekly; these changes do not merge automatically. The security jobs do not access release secrets or sign artifacts.
