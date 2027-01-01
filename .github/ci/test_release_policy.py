@@ -1,9 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
-from release_policy import ASSETS, build_info, release_plan, fingerprint, verify_signature
+from release_policy import ASSETS, build_info, release_plan, fingerprint, verify_signature, manifest, verify_previous
 from unittest.mock import patch
 from subprocess import CompletedProcess
+from argparse import Namespace
 
 
 def release(tag):
@@ -35,6 +36,20 @@ class ReleasePolicyTests(unittest.TestCase):
         for output in invalid:
             with patch('release_policy.subprocess.run', return_value=CompletedProcess([],0,stdout=output)), self.assertRaises(ValueError):
                 verify_signature('apksigner','fixture.apk',cert)
+    def test_previous_metadata_must_match_immutable_tag_commit(self):
+        with tempfile.TemporaryDirectory() as d:
+            directory = Path(d)
+            (directory / 'CallGuard.apk').write_bytes(b'synthetic APK fixture')
+            cert = 'a' * 64
+            pin = directory / 'pin'; pin.write_text(cert+'\n')
+            manifest(d,'0.9.0',15,'b'*40,cert)
+            args = Namespace(directory=d,aapt='aapt2',apksigner='apksigner',pin=str(pin),tag='v0.9.0',commit='b'*40,version='0.10.0',code=16)
+            with patch('release_policy.apk_info',return_value=('0.9.0',15)), patch('release_policy.verify_signature'):
+                verify_previous(args)
+                args.commit = 'c'*40
+                with self.assertRaises(ValueError): verify_previous(args)
+                args.commit = 'b'*40; args.code = 15
+                with self.assertRaises(ValueError): verify_previous(args)
     def test_version_and_fingerprint_strict(self):
         version, code = build_info('app/build.gradle')
         self.assertRegex(version, r'^\d+\.\d+\.\d+$')

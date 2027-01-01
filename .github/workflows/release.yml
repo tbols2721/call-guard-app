@@ -192,8 +192,9 @@ jobs:
             mkdir -p "$RUNNER_TEMP/previous"
             gh release download "$PREVIOUS" --repo "$REPO" -D "$RUNNER_TEMP/previous" \
               -p CallGuard.apk -p CallGuard.apk.sha256 -p release-metadata.json
+            previous_commit=$(gh api "repos/$REPO/commits/$PREVIOUS" --jq .sha)
             python3 .github/ci/release_policy.py previous "$tools/aapt2" "$tools/apksigner" \
-              "$RUNNER_TEMP/previous" "$PREVIOUS" "$VERSION" "$CODE" release/signing-cert.sha256
+              "$RUNNER_TEMP/previous" "$PREVIOUS" "$previous_commit" "$VERSION" "$CODE" release/signing-cert.sha256
           fi
       - id: package
         name: Sign and verify pinned certificate

@@ -120,10 +120,11 @@ def verify_previous(args):
     cert = fingerprint(args.pin)
     verify_signature(args.apksigner, str(apk), cert)
     sha = digest(apk)
+    require(SHA.fullmatch(args.commit), 'Invalid previous tag commit')
     require(data.get('package') == PACKAGE and data.get('version') == version and
             type(data.get('version_code')) is int and data['version_code'] == code and
             data.get('certificate_sha256') == cert and data.get('apk_sha256') == sha and
-            isinstance(data.get('source_commit'), str) and SHA.fullmatch(data['source_commit']), 'Previous release metadata mismatch')
+            data.get('source_commit') == args.commit, 'Previous release metadata or immutable tag commit mismatch')
     require((previous / 'CallGuard.apk.sha256').read_text() == f'{sha}  CallGuard.apk\n', 'Previous checksum manifest mismatch')
     require(args.tag == 'v' + version, 'Previous tag/version mismatch')
     require(version_tuple(args.version) > version_tuple(version) and args.code > code, 'Version name and code must both increase')
@@ -137,7 +138,7 @@ def main():
     p = sub.add_parser('verify-apk')
     p.add_argument('aapt'); p.add_argument('apksigner'); p.add_argument('apk'); p.add_argument('version'); p.add_argument('code', type=int); p.add_argument('pin'); p.add_argument('--unsigned', action='store_true')
     p = sub.add_parser('manifest'); p.add_argument('directory'); p.add_argument('version'); p.add_argument('code', type=int); p.add_argument('commit'); p.add_argument('pin')
-    p = sub.add_parser('previous'); p.add_argument('aapt'); p.add_argument('apksigner'); p.add_argument('directory'); p.add_argument('tag'); p.add_argument('version'); p.add_argument('code', type=int); p.add_argument('pin')
+    p = sub.add_parser('previous'); p.add_argument('aapt'); p.add_argument('apksigner'); p.add_argument('directory'); p.add_argument('tag'); p.add_argument('commit'); p.add_argument('version'); p.add_argument('code', type=int); p.add_argument('pin')
     args = parser.parse_args()
     try:
         if args.command == 'build-info':

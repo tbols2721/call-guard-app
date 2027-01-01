@@ -12,7 +12,7 @@ and private message history. Use a disposable emulator or spare device.
 The public certificate SHA-256 digest is pinned in `signing-cert.sha256`.
 It is the hash of the DER-encoded certificate, not a secret. Preserve this pin
 for all subsequent releases. The previous published APK is also validated for
-package, signature, version, checksum and certificate before signing a new one.
+package, signature, version, checksum, certificate and immutable tag commit before signing a new one.
 A certificate rotation is a separate, reviewed operation; a mismatched key is
 never silently accepted. See [Android app signing](https://developer.android.com/studio/publish/app-signing)
 and [apksigner](https://developer.android.com/tools/apksigner). Android 9 and
