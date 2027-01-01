@@ -278,6 +278,14 @@ jobs:
           [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft,assets,targetCommitish \
             --jq '.isDraft and (.assets | map(.name) | sort == ["CallGuard.apk","CallGuard.apk.sha256","release-metadata.json"])')" == true ]]
           [[ "$(gh release view "$tag" --repo "$REPO" --json targetCommitish --jq .targetCommitish)" == "$COMMIT" ]] || { echo 'Draft source mismatch'; exit 1; }
+          gh release view "$tag" --repo "$REPO" --json body > "$RUNNER_TEMP/draft-body.json"
+          python3 - "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/draft-body.json" <<'PYNOTES'
+          import json, pathlib, sys
+          expected = pathlib.Path(sys.argv[1]).read_text().rstrip('\n')
+          actual = json.loads(pathlib.Path(sys.argv[2]).read_text())['body']
+          if not isinstance(actual, str) or actual.rstrip('\n') != expected:
+              raise SystemExit('Draft release notes differ from the canonical history.')
+          PYNOTES
           mkdir -p "$RUNNER_TEMP/uploaded"
           gh release download "$tag" --repo "$REPO" -D "$RUNNER_TEMP/uploaded" \
             -p CallGuard.apk -p CallGuard.apk.sha256 -p release-metadata.json

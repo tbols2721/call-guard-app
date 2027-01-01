@@ -68,4 +68,3 @@ class HistoryTest(unittest.TestCase):
             path.write_text('Different text')
             with self.assertRaises(ValueError):
                 history.check(root, doc)
-
