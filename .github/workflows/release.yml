@@ -87,6 +87,7 @@ jobs:
           keytool -exportcert -keystore "$fixtures/test.p12" -alias callguard-release \
             -storepass:env FIXTURE_PASSWORD | sha256sum | cut -d' ' -f1 > "$fixtures/cert.sha256"
           "$tools/apksigner" sign --ks "$fixtures/test.p12" --ks-type PKCS12 --ks-key-alias callguard-release \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD \
             --out "$fixtures/synthetic.apk" "$candidate"
           check "$fixtures/synthetic.apk" "$VERSION" "$CODE" "$fixtures/cert.sha256"
@@ -207,6 +208,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p "$RUNNER_TEMP/distribution"
           "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias callguard-release \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             --ks-pass env:CALLGUARD_KEYSTORE_PASSWORD --key-pass env:CALLGUARD_KEYSTORE_PASSWORD \
             --out "$RUNNER_TEMP/distribution/CallGuard.apk" "$RUNNER_TEMP/candidate/app-release-unsigned.apk"
           unset CALLGUARD_KEYSTORE_PASSWORD

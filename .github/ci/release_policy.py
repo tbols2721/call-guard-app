@@ -82,7 +82,9 @@ def verify_signature(apksigner, apk, expected):
     matches = re.findall(r'(?m)^Signer #(\d+) certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$', result.stdout)
     require(len(matches) == 1 and matches[0][0] == '1', 'APK must have exactly one signer')
     require(matches[0][1].lower() == expected, 'APK signing certificate mismatch')
-    require(re.search(r'(?m)^Verified using v2 scheme .*: true\s*$', result.stdout), 'APK Signature Scheme v2 required')
+    # API 29+ can verify v3 instead of v2. Require a successful full APK
+    # verification and at least one whole-file signing scheme, not JAR/v1 only.
+    require(re.search(r'(?m)^Verified using v(?:2|3(?:\.1)?) scheme .*: true\s*$', result.stdout), 'APK Signature Scheme v2 or v3 required')
 
 
 def verify_apk(args):

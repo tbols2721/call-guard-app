@@ -1,7 +1,9 @@
 import tempfile
 import unittest
 from pathlib import Path
-from release_policy import ASSETS, build_info, release_plan, fingerprint
+from release_policy import ASSETS, build_info, release_plan, fingerprint, verify_signature
+from unittest.mock import patch
+from subprocess import CompletedProcess
 
 
 def release(tag):
@@ -21,6 +23,18 @@ class ReleasePolicyTests(unittest.TestCase):
                  [[dict(release('v0.9.0'), assets=[])]], [[release('v0.9.0'), release('v0.9.0')]]]
         for case in cases:
             with self.subTest(case=case), self.assertRaises(ValueError): release_plan('1.0.0', case)
+    def test_whole_apk_signature_and_single_certificate(self):
+        cert = 'a' * 64
+        signer = f'Signer #1 certificate SHA-256 digest: {cert}\n'
+        for scheme in ['v2','v3','v3.1']:
+            with patch('release_policy.subprocess.run', return_value=CompletedProcess([], 0, stdout=signer + f'Verified using {scheme} scheme (APK Signature Scheme {scheme}): true\n')):
+                verify_signature('apksigner','fixture.apk',cert)
+        invalid = [signer + 'Verified using v1 scheme (JAR signing): true\n',
+                   signer + 'Verified using v3 scheme (APK Signature Scheme v3): false\n',
+                   signer + 'Signer #2 certificate SHA-256 digest: ' + cert + '\nVerified using v3 scheme (APK Signature Scheme v3): true\n']
+        for output in invalid:
+            with patch('release_policy.subprocess.run', return_value=CompletedProcess([],0,stdout=output)), self.assertRaises(ValueError):
+                verify_signature('apksigner','fixture.apk',cert)
     def test_version_and_fingerprint_strict(self):
         version, code = build_info('app/build.gradle')
         self.assertRegex(version, r'^\d+\.\d+\.\d+$')

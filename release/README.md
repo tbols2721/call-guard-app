@@ -15,7 +15,10 @@ for all subsequent releases. The previous published APK is also validated for
 package, signature, version, checksum and certificate before signing a new one.
 A certificate rotation is a separate, reviewed operation; a mismatched key is
 never silently accepted. See [Android app signing](https://developer.android.com/studio/publish/app-signing)
-and [apksigner](https://developer.android.com/tools/apksigner).
+and [apksigner](https://developer.android.com/tools/apksigner). Android 9 and
+newer can use APK Signature Scheme v3 instead of v2; the app targets API 29+
+and requires successful full verification with v2 or v3, never v1/JAR alone.
+See [APK Signature Scheme v3](https://source.android.com/docs/security/features/apksigning/v3).
 
 Only after the owner authorizes storage and configures the named GitHub
 Environment `call-guard-release`, restrict it to deployments from the branch
