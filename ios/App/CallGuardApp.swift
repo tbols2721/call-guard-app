@@ -279,6 +279,18 @@ struct RulesView: View {
                         Text("Rules stay on this iPhone.").font(.headline)
                         Text("There is no call log, message history, private inbox, account, contact permission, analytics or network service in the iPhone companion.")
                             .font(.subheadline)
+                        NavigationLink {
+                            ScrollView {
+                                Text(ReleaseHistory.text)
+                                    .font(.body)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(16)
+                            }
+                            .navigationTitle("What's new")
+                        } label: {
+                            Label("What's new", systemImage: "info.circle")
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        }
                         DisclosureGroup("Platform limits", isExpanded: $showLimits) {
                             Text("No outgoing call or text blocking, known-contact SMS filtering, iMessage or universal RCS filtering. Call Guard does not replace Phone or Messages.")
                                 .font(.footnote).padding(.top, 8)

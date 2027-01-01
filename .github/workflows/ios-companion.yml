@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check canonical release history
+        run: python3 ../scripts/release-history.py --check
       - name: Swift core tests
         run: swift test
       - name: Build iPhone app and extensions (unsigned)
@@ -35,6 +37,10 @@ jobs:
           app = pathlib.Path('DerivedData/Build/Products/Debug-iphonesimulator/CallGuard.app')
           with (app/'Info.plist').open('rb') as f: info = plistlib.load(f)
           assert info['CFBundleIdentifier'] == 'org.example.callguard'
+          import json
+          expected = json.loads(pathlib.Path('../release/history.json').read_text())['ios'][0]
+          assert info['CFBundleShortVersionString'] == expected['version']
+          assert info['CFBundleVersion'] == str(expected['build'])
           assert info['CallGuardAppGroup'] == 'group.org.example.callguard'
           assert info['CallGuardDirectoryIdentifier'] == 'org.example.callguard.CallDirectory'
           assert (app/info['CFBundleExecutable']).is_file()
@@ -42,6 +48,8 @@ jobs:
               ext = app/'PlugIns'/f'{name}.appex'
               with (ext/'Info.plist').open('rb') as f: info = plistlib.load(f)
               assert info['CFBundleIdentifier'] == f'org.example.callguard.{name}'
+              assert info['CFBundleShortVersionString'] == expected['version']
+              assert info['CFBundleVersion'] == str(expected['build'])
               assert info['CallGuardAppGroup'] == 'group.org.example.callguard'
               assert info['NSExtension']['NSExtensionPointIdentifier'] == point
               assert (ext/info['CFBundleExecutable']).is_file()

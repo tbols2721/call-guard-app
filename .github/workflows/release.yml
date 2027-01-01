@@ -63,6 +63,7 @@ jobs:
       - id: meta
         run: |
           set -euo pipefail
+          python3 scripts/release-history.py --check
           python3 .github/ci/release_policy.py build-info app/build.gradle >> "$GITHUB_OUTPUT"
           echo "artifact=callguard-unsigned-release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Build unsigned Android release APK
@@ -266,11 +267,12 @@ jobs:
           rc=$?
           set -e
           [[ "$rc" == 2 ]] || { echo 'Tag exists or lookup failed'; exit 1; }
+          python3 scripts/release-history.py --android-release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
           cd "$RUNNER_TEMP/distribution"
           sha256sum -c --strict CallGuard.apk.sha256
-          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft --generate-notes \
+          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft \
             --title "Call Guard $VERSION for Android" \
-            --notes 'Signed Android APK. This new public signing lineage cannot upgrade old installations using a different certificate. Do not uninstall an existing app to test it. iPhone source is unsigned; no iPhone install package is included.' \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             CallGuard.apk CallGuard.apk.sha256 release-metadata.json
           # Never overwrite an upload. A failure leaves a draft, not a partial public release.
           [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft,assets,targetCommitish \

@@ -3,6 +3,11 @@ import XCTest
 @testable import RuleCore
 
 final class RulesTests: XCTestCase {
+    func testOfflineReleaseHistory() {
+        XCTAssertTrue(ReleaseHistory.text.contains("Version " + ReleaseHistory.version))
+        XCTAssertTrue(ReleaseHistory.text.contains("build " + String(ReleaseHistory.build)))
+        XCTAssertTrue(ReleaseHistory.text.contains("No signed iPhone package"))
+    }
     private func rule(_ number: String, calls: Bool = true, messages: Bool = false) throws -> Rule {
         Rule(number: try PhoneNumber(number), blockCalls: calls, filterMessages: messages)
     }

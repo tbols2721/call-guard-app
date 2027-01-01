@@ -113,6 +113,24 @@ public class OwnerFlowsTest {
     }
 
     @Test
+    public void releaseHistoryRespectsProtectedEntryAndBack() throws Exception {
+        MainActivity a = home();
+        assertFalse(a.isStandardMode());
+        press(a.getWindow(), "What's new");
+        assertNotNull(label(a.getWindow(), "Release history"));
+        assertNotNull(label(a.getWindow(), ReleaseHistory.TEXT));
+        assertTrue(ReleaseHistory.TEXT.contains("Version " + ReleaseHistory.VERSION));
+        press(a.getWindow(), "Back to rules");
+        assertNotNull(label(a.getWindow(), "Add number"));
+        assertNull(label(a.getWindow(), ReleaseHistory.TEXT));
+        press(a.getWindow(), "What's new");
+        press(a.getWindow(), "Lock now");
+        assertFalse(a.ownerPresent());
+        assertNull(label(a.getWindow(), ReleaseHistory.TEXT));
+        assertNull(label(a.getWindow(), "What's new"));
+    }
+
+    @Test
     public void enrollmentRequiresTwoMatchingEntriesAndLocksImmediately() throws Exception {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         assertFalse(a.ownerPresent());

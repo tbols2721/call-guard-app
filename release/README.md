@@ -80,3 +80,7 @@ release metadata. The manifest does not substitute for signature verification.
 The iPhone build is unsigned simulator validation only; it is not an install
 package or App Store release. Automated and emulator results do not establish
 real carrier, SMS-role, or physical handset behavior.
+
+## Release history
+
+Edit `release/history.json` when bumping a platform version. Keep Android Gradle and all three iPhone Info.plist marketing/build versions synchronized with their respective current entries. Run `python3 scripts/release-history.py --write` and commit its generated Java, Swift and CHANGELOG.md files. `--check` fails if any generated file or metadata disagrees; `--android-release-notes VERSION` writes the current Android release body. The protected publisher uses that exact body instead of generated commit summaries. Historical release assets and notes are not modified.
