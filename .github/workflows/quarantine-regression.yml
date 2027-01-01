@@ -65,4 +65,20 @@ jobs:
             adb shell cmd role add-role-holder android.app.role.SMS dev.joseph.callguard.preview;
             adb shell am instrument -w -e phase quarantine-release dev.joseph.callguard.preview.test/dev.joseph.callguard.DeviceChecks | tee "$RUNNER_TEMP/quarantine-result.log";
             grep -F "result=PASS quarantine-release" "$RUNNER_TEMP/quarantine-result.log";
-            grep -F "INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/quarantine-result.log"'
+            grep -F "INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/quarantine-result.log";
+            adb shell am instrument -w -e phase dashboard-ui dev.joseph.callguard.preview.test/dev.joseph.callguard.DeviceChecks | tee "$RUNNER_TEMP/dashboard-result.log";
+            grep -F "result=PASS dashboard-ui" "$RUNNER_TEMP/dashboard-result.log";
+            grep -F "INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/dashboard-result.log";
+            adb shell am start -W -n dev.joseph.callguard.preview/dev.joseph.callguard.MainActivity;
+            adb shell uiautomator dump /sdcard/callguard-dashboard.xml >/dev/null;
+            adb pull /sdcard/callguard-dashboard.xml "$RUNNER_TEMP/callguard-dashboard.xml" >/dev/null;
+            grep -q "Ordinary mode" "$RUNNER_TEMP/callguard-dashboard.xml";
+            adb exec-out screencap -p > "$RUNNER_TEMP/callguard-dashboard.png";
+            test -s "$RUNNER_TEMP/callguard-dashboard.png"'
+      - name: Preserve synthetic dashboard screenshot for visual review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-callguard-dashboard
+          path: ${{ runner.temp }}/callguard-dashboard.png
+          if-no-files-found: error
+          retention-days: 3

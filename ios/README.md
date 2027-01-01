@@ -1,12 +1,14 @@
 # Call Guard for iPhone (source-only MVP)
 
-Native SwiftUI companion for iOS 17+. It is separate from the Android application and does not have Android's default SMS/dialer role.
+Native SwiftUI companion for iOS 17+ (source version 0.2.0; not an App Store release). It is separate from the Android application and does not have Android's default SMS/dialer role.
 
 - **Calls:** Apple's Call Directory lets iOS block incoming calls matching a valid, exact international number. Enable the extension yourself in Phone settings. Reload after every edit. This is not an outgoing call blocker.
 - **Messages:** Apple's IdentityLookup can classify eligible SMS/MMS from unknown senders as Junk. Select Call Guard yourself under Messages filtering settings. It cannot filter a known contact, iMessage, every RCS message, or outgoing messages. It does not delete messages or replace Messages. The app cannot query whether the message filter is enabled.
 - Only exact international syntax (`+`, nonzero first digit, 8–15 ASCII digits) is accepted. No guessing country codes, local formats, wildcard or suffix matches; this checks syntax, not number allocation. Unknown/unparseable sender representations are not filtered. No blanket unknown-sender filtering. A number may be independently selected for calls, messages, or both.
 - One validated local rule snapshot in an App Group; writes are atomic and protected until first device unlock. Rules are not a contact list or a message archive. No contact permission, network, analytics, server, message body access, or inbox. Message Filter reads only and never writes. Missing/invalid snapshot gives no new block entries or message filter decision. Failed system reload may leave an earlier Call Directory list; use Settings to disable if necessary. Rule storage errors are visible; do not assume enabled means the latest list was loaded.
 - This is not a parental-control or tamper-resistant blocker. It depends on user-enabled iOS settings.
+
+The redesigned native dashboard separates call extension status from saved rules. Search local numbers; add or edit in a sheet, and confirm removal. The app cannot verify Message Filter activation, cannot provide Android-style private SMS history, and cannot promise screenshot prevention. The dashboard update requires hosted Xcode and physical-device verification; no signed iPhone binary is produced here.
 
 ## Build and setup
 

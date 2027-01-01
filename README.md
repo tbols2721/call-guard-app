@@ -4,11 +4,11 @@
 
 ## Android
 
-**Source edition · version 0.9.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
+**Source edition · version 0.10.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
 
 **Prototype limitations:** The recorded checks used host tests and isolated emulators. Carrier delivery, stock Google Messages behavior and the target physical Pixel require separate handset verification. Do not rely on this app as the sole means of blocking calls or messages. Test on a spare phone or disposable emulator first.
 
-Call Guard is a personal phone and messaging blocker for Android 10 and later. Save a person and their numbers once. Each rule has four independent switches. You can change one on the rule card, or change several together in **Edit rule**. A separate app PIN protects changes, private screens and outgoing messages.
+Call Guard is a personal phone and messaging blocker for Android 10 and later. The dashboard separates Android role readiness from saved rules. Search your local rules, use **Edit rule** to change a group, or expand **Rule controls** to see the independent controls. Choose ordinary navigation or PIN-protected sessions; sensitive areas retain PIN protection. See [privacy architecture](PRIVACY-ARCHITECTURE.md).
 
 [Build from source](BUILDING.md) · [Verification and two-phone tests](VALIDATION.md)
 
@@ -22,17 +22,17 @@ Call Guard is a personal phone and messaging blocker for Android 10 and later. S
 
 ## Keep Google Messages for texting
 
-Choose **Settings → Apps → Default apps → SMS app → Messages** on your Pixel. If Call Guard currently holds the SMS role, **Change default SMS app** on the home screen opens Android's default-app settings. Existing Call Guard history stays available under **Call Guard message history**. Restoring Google Messages requires a selection on the device.
+Choose **Settings → Apps → Default apps → SMS app → Messages** on your Pixel. If Call Guard currently holds the SMS role, **Manage Android setup → Change default SMS app** opens Android's default-app settings. Existing Call Guard history stays available under **Call Guard message history**. Restoring Google Messages requires a selection on the device.
 
 The outgoing and incoming call roles work independently of this choice. Android uses one default app for carrier texts across all numbers. With Google Messages selected, Call Guard cannot stop an outgoing text, hide an incoming one, or route a particular conversation into its private inbox. The rule checker identifies inactive text rules. New rules start with only outbound calls blocked when Call Guard is not the default SMS app.
 
-**If SMS still gets through in Android/Google Messages:** check the home screen. "Carrier texts · Off in Call Guard" and "Automatic SMS blocking is off" mean the saved text switches are not enforcing anything in your default messaging app. Tap **Review SMS blocking** for the exact setup or permission issue; this does not switch the default app. If you keep Google Messages, use its supported manual incoming sender block below. Call Guard cannot stop outgoing messages sent from Google Messages. To enforce Call Guard's incoming and outgoing carrier SMS/MMS rules, you must explicitly select Call Guard as the Android default SMS app for every number and grant its required permissions. RCS and other chat apps remain outside these rules.
+**If SMS still gets through in Android/Google Messages:** check the home screen. "Carrier texts · Off in Call Guard" means the saved text switches are not enforcing anything in your default messaging app. Tap **Review SMS blocking** (under **Manage Android setup** if another setup action is shown) for the exact setup or permission issue; this does not switch the default app. If you keep Google Messages, use its supported manual incoming sender block below. Call Guard cannot stop outgoing messages sent from Google Messages. To enforce Call Guard's incoming and outgoing carrier SMS/MMS rules, you must explicitly select Call Guard as the Android default SMS app for every number and grant its required permissions. RCS and other chat apps remain outside these rules.
 
 [Android SMS delivery](https://developer.android.com/reference/android/provider/Telephony) · [Google Messages defaults](https://support.google.com/messages/answer/6089066)
 
 ## Manually block a sender in Google Messages
 
-1. Keep Google Messages as the default SMS app. On a saved rule, tap **Block sender in Google Messages**. For a rule with several numbers, choose **Google Messages sender blocks** and select the individual number.
+1. Keep Google Messages as the default SMS app. On a saved rule, expand **Rule controls**, then tap **Block sender in Google Messages**. For a rule with several numbers, choose **Google Messages sender blocks** and select the individual number.
 2. Tap **Open Google Messages**. Call Guard opens that number with an empty message. Use the conversation menu to block the sender, or press and hold an existing conversation in the conversation list and choose **Block**. You can leave spam reporting off. If the number has no existing conversation and Messages offers no block action, leave the status unknown.
 3. Return to the same rule, unlock Call Guard, and tap **I blocked this sender** only after completing the block. Call Guard saves your report. Opening Google Messages leaves a pending reminder. Changes made later in Google Messages do not sync back.
 4. To unblock, turn off the recorded switch. If the status is unknown and the number was already blocked, choose **Unblock instead**. In Google Messages open **Spam & blocked**, select the sender, and tap **Unblock**. Return and confirm, or choose **Leave status unknown**.
@@ -43,9 +43,9 @@ This control has no access to Google Messages' block state and cannot stop someo
 
 ## Setup
 
-1. Use a spare phone or secondary test line first. Install your locally built debug APK on the test device, launch Call Guard, and create a 6–12 digit PIN different from your screen lock. There is no remote PIN reset or cloud backup. Clearing app data or uninstalling removes private history and the PIN.
+1. Use a spare phone or secondary test line first. Install your locally built debug APK on the test device, launch Call Guard, and choose ordinary navigation or PIN-protected sessions. Create a 6–12 digit app PIN distinct from your screen lock when enrolling in protected mode or entering a sensitive area. There is no remote PIN reset or cloud backup. Clearing app data or uninstalling removes private history and the PIN.
 2. Choose **Add number** and enter a number you control on a second phone. Enter other numbers for the same person one per line. Set the switches and save. Enter the app PIN if prompted. The rule applies to every listed number. A number can belong to one rule.
-3. Tap **Set up outbound calls** on the home screen. Select **Call Guard** in Android’s prompt and confirm. Return to the app, enter the app PIN, and check for **Outbound calls · Active**. A saved switch alone cannot stop Google Phone from calling the number. Open **Manage Android setup** for the other services. Set up **Inbound calls** to select the screening service. Google Phone can still be your dialer. Grant Contacts access if you need Android to pass calls from saved contacts to the screening service.
+3. Tap **Set up outbound calls** on the home screen. Select **Call Guard** in Android’s prompt and confirm. Return to the app, enter the app PIN if prompted, and check for **Outbound calls · Active**. A saved switch alone cannot stop Google Phone from calling the number. Open **Manage Android setup** for the other services. Set up **Inbound calls** to select the screening service. Google Phone can still be your dialer. Grant Contacts access if you need Android to pass calls from saved contacts to the screening service.
 4. Leave Google Messages selected for normal texting. To intentionally make Call Guard handle all carrier texts, open **Manage Android setup → Text message options → Set up carrier messages**. The Android consent applies to every number. Verify ordinary and blocked SMS and MMS using a second line.
 5. Use **Open messages** when Call Guard handles carrier texts. The Ordinary, Private, and Filtered folders contain the messages Call Guard stored. Use **Call Guard message history** to read those folders after switching back to Google Messages. To keep one received filtered SMS in Private, open its details, choose **Keep this SMS in Private history**, and confirm with a fresh PIN. The action does not change blocking rules, send anything, or copy the SMS to Android's shared provider. It does not download or release a filtered MMS notice.
 
@@ -63,7 +63,7 @@ Use **Allow Contacts for inbound calls** on the rule or **Include saved contacts
 
 1. Unlock Call Guard and open **Manage Android setup → Text message options → Open App info**. On the Pixel, you can also open **Settings → Apps → Call Guard**.
 2. If Android displayed a restricted-settings warning and you trust this installation, tap **⋮ → Allow restricted settings** on the App info page and follow the system prompt.
-3. Return to Call Guard, enter your app PIN, tap **Set up carrier messages → Continue**, and select **Call Guard**. Look for **Carrier texts · Active**. Android applies the default to all carrier SMS and MMS on the phone.
+3. Return to Call Guard, enter your app PIN if prompted, tap **Set up carrier messages → Continue**, and select **Call Guard**. Look for **Carrier texts · Active**. Android applies the default to all carrier SMS and MMS on the phone.
 
 The outgoing call role works independently. For incoming calls from numbers saved in Contacts, use **Include saved contacts**.
 
@@ -79,12 +79,14 @@ Call Guard checks the timer when it displays rules or handles a call or message.
 
 Open **Attempt log**. Logging starts off. Choose 1, 7 or 30 days to record the time, direction and type of blocked attempts. The log holds up to 200 entries. It stores no numbers, names or message contents. Expired entries are removed when the log is read or written. Android also schedules background cleanup. Turning it off erases its entries immediately. **Clear log** erases entries while keeping your retention setting. Filtered message contents are managed separately in the protected message folder.
 
-## Developer settings
+## Security settings
 
-- **Require PIN for each action** starts on, including after an upgrade. Turn it off and enter the app PIN to use one PIN per unlocked session. You can edit rules, open private folders, and review the log without re-entering it. Sending messages, removing a rule, and erasing a log still have a confirmation button. The app always asks for a PIN at entry, after leaving the app, after **Lock now**, and when the one-minute idle timeout expires. An external messaging link starts locked.
-- **Allow screenshots for testing** starts off on new installs and keeps the existing preference on upgrade. When on, unlocked screens can appear in screenshots and screen recordings. PIN prompts and locked content stay protected. Changes to either developer switch always require the PIN.
+- **Ordinary mode** permits routine navigation and rule management while the phone is unlocked, without repeated app PIN prompts. The private rules, sensitive message folders, protection log and Security settings require app PIN authentication. Private sessions expire after inactivity and close when you leave the app. Routine toggles still present confirmation where required. All add/edit saves require a fresh app PIN (or initial enrollment) before duplicate-number checking, regardless of the number entered.
+- **Protected mode** requires app PIN entry and preserves the existing repeat-PIN preference and one-minute session timeout. Existing configured PIN installations start in this mode unless the owner explicitly changes it. Changing either mode always requires fresh app PIN authentication and closes the current session. First-time sensitive access in ordinary mode enrolls a PIN if none exists.
+- **Allow screenshots for testing** remains off on new installs. Changing this setting requires the app PIN; PIN prompts and locked screens remain protected. An explicitly enabled setting can expose unlocked screens in screenshots or recordings.
+- Neither mode replaces the Android screen lock or provides tamper-resistant parental controls. A person with access to an unlocked phone in ordinary mode can change routine rules. Android device credentials and biometrics are not integrated in this candidate.
 
-Anyone holding an unlocked session with repeated PIN prompts turned off can change rules. For a handoff, tap **Lock now** and keep the phone itself locked.
+The 0.10.0 source preserves the existing signing identity; the published APK remains unchanged until the protected release workflow succeeds. See [validation](VALIDATION.md) for the distinction between host checks and installed-device verification.
 
 ## Updating a locally built installation
 

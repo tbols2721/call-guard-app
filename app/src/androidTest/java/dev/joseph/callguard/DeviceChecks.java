@@ -84,6 +84,9 @@ public final class DeviceChecks extends Instrumentation {
                 case "quarantine-release":
                     quarantineRelease();
                     break;
+                case "dashboard-ui":
+                    dashboardUi();
+                    break;
                 case "received":
                     received("CallGuard device " + (smsRun.isEmpty() ? "" : smsRun + " "));
                     break;
@@ -452,6 +455,10 @@ public final class DeviceChecks extends Instrumentation {
     }
 
     private void pin(String button) {
+        pin(button, "Find PIN prompt");
+    }
+
+    private void pin(String button, String stage) {
         awaitUi(
                 () -> {
                     EditText input = (EditText) current(EditText.class, "App PIN", true);
@@ -459,7 +466,7 @@ public final class DeviceChecks extends Instrumentation {
                     input.setText(PIN);
                     return true;
                 },
-                "Find PIN prompt");
+                stage);
         click(button);
     }
 
@@ -481,6 +488,7 @@ public final class DeviceChecks extends Instrumentation {
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         pin("Unlock");
         awaitUi(home::ownerPresent, "Open home");
+        click("Rule controls");
         for (BlockStore.BlockControl control : BlockStore.BlockControl.values()) {
             awaitUi(
                     () -> checked(control.label()),
@@ -524,6 +532,7 @@ public final class DeviceChecks extends Instrumentation {
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         pin("Unlock");
         awaitUi(home::ownerPresent, "Open saved rule");
+        click("Rule controls");
         runOnMainSync(home::onUserInteraction);
         click("Block sender in Google Messages");
         awaitUi(
@@ -548,7 +557,7 @@ public final class DeviceChecks extends Instrumentation {
         pin("Unlock");
         awaitUi(home::ownerPresent, "Open home");
         runOnMainSync(home::onUserInteraction);
-        click("Developer settings");
+        click("Security settings");
         click("Require PIN for each action");
         pin("Confirm");
         awaitUi(() -> !home.repeatPin(), "Session mode");
@@ -570,6 +579,109 @@ public final class DeviceChecks extends Instrumentation {
         runOnMainSync(home::finish);
     }
 
+    /** Follow the fresh quarantine fixture only, then leave a synthetic ordinary dashboard for QA capture. */
+    private void dashboardUi() {
+        require(new PinStore(context).configured(), "Run after the synthetic quarantine fixture");
+        require(rules.load().size() == 1, "Use only the synthetic quarantine rule");
+        BlockStore.Entry before = rules.load().get(0);
+        MainActivity home = (MainActivity) startActivitySync(
+                new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        pin("Unlock", "Dashboard: legacy protected entry PIN prompt");
+        awaitUi(() -> home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Legacy protected session opens");
+        require(!home.isStandardMode(), "No silent downgrade from legacy protected mode");
+        click("Security settings");
+        click("Use ordinary mode");
+        pin("Confirm", "Dashboard: authenticate protected-to-ordinary mode change");
+        awaitUi(() -> home.isStandardMode() && home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null, "Explicit ordinary mode");
+        awaitUi(() -> current(TextView.class, "Your rules", false) != null, "Show ordinary rules");
+        require(current(TextView.class, "Manage Android setup", false) != null,
+                "Compact Android setup disclosure is visible");
+        require(current(TextView.class, "Change default SMS app", false) == null,
+                "Secondary default SMS action is not in collapsed dashboard");
+        click("Manage Android setup");
+        awaitUi(() -> current(TextView.class, "Change default SMS app", false) != null,
+                "Default SMS action remains available in explicit setup");
+        click("Hide Android setup");
+        awaitUi(() -> current(TextView.class, "Change default SMS app", false) == null,
+                "Collapse setup without changing carrier role");
+        require(SmsTransport.isDefault(context), "Disclosure does not change the SMS role");
+        awaitUi(() -> {
+            View add = current(TextView.class, "Add number", false);
+            if (add == null) return false;
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            int min = Math.round(48 * home.getResources().getDisplayMetrics().density);
+            return add.getGlobalVisibleRect(bounds) && bounds.height() >= min
+                    && bounds.width() >= min;
+        }, "Compact default dashboard exposes an actual visible 48dp Add number action");
+        require(current(android.widget.Switch.class, "Block outbound calls", false) == null,
+                "Rule controls collapsed by default");
+        click("Rule controls");
+        for (BlockStore.BlockControl control : BlockStore.BlockControl.values()) {
+            require(checked(control.label()) == before.isBlocked(control),
+                    "Preserve effective " + control.description);
+        }
+        click("Hide rule controls");
+        runOnMainSync(() -> ((EditText) current(EditText.class, "Search rules", true))
+                .setText("nonmatching-synthetic-query"));
+        awaitUi(() -> current(TextView.class, "No matching rules.", false) != null, "Search filters locally");
+        runOnMainSync(() -> ((EditText) current(EditText.class, "Search rules", true)).setText(""));
+        awaitUi(() -> current(TextView.class, "Rule controls", false) != null, "Search restores rules");
+        click("Private rules");
+        awaitUi(() -> current(EditText.class, "App PIN", true) != null, "Private rules still require PIN");
+        click("Cancel");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null,
+                "Dashboard: cancel closes actual private PIN dialog");
+        waitForIdleSync();
+        awaitUi(() -> home.ownerPresent()
+                && current(TextView.class, "Your rules", false) != null
+                && current(TextView.class, "Add private rule", false) == null,
+                "Dashboard: cancel preserves ordinary rules, not private rules");
+        click("Security settings");
+        pin("Confirm", "Dashboard: fresh security settings PIN after private cancellation");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null
+                && current(TextView.class, "Protect every session", false) != null,
+                "Dashboard: authenticated ordinary-mode security screen");
+        click("Protect every session");
+        pin("Confirm", "Dashboard: authenticate ordinary-to-protected mode change");
+        awaitUi(() -> !home.isStandardMode() && !home.ownerPresent()
+                && current(EditText.class, "App PIN", true) != null, "Protected mode immediate re-lock");
+        pin("Unlock", "Dashboard: retained PIN prompt after protected-mode lock");
+        awaitUi(() -> home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Retained PIN can unlock protected mode");
+        require(!home.repeatPin(), "Retain previous single-session preference");
+        click("Security settings");
+        click("Use ordinary mode");
+        pin("Confirm", "Dashboard: authenticate second protected-to-ordinary change");
+        awaitUi(() -> home.isStandardMode() && home.ownerPresent()
+                && current(EditText.class, "App PIN", true) == null,
+                "Choose ordinary mode again for isolated screenshot");
+        click("Security settings");
+        pin("Confirm", "Dashboard: fresh security PIN before screenshot setting");
+        awaitUi(() -> current(EditText.class, "App PIN", true) == null
+                && current(TextView.class, "Allow screenshots for testing", false) != null,
+                "Dashboard: authenticated screenshot settings screen");
+        click("Allow screenshots for testing");
+        pin("Confirm", "Dashboard: separately authenticate synthetic screenshot setting");
+        awaitUi(() -> home.screenshotsAllowed()
+                && current(EditText.class, "App PIN", true) == null,
+                "Explicit synthetic screenshot consent");
+        click("Back to rules");
+        awaitUi(() -> current(TextView.class, "Your rules", false) != null, "Dashboard ready");
+        verifyCapture(true);
+        require(rules.load().size() == 1 && rules.load().get(0).numbers.equals(before.numbers),
+                "No rule or number changed by navigation");
+        for (BlockStore.BlockControl control : BlockStore.BlockControl.values())
+            require(rules.load().get(0).isBlocked(control) == before.isBlocked(control),
+                    "Keep every effective setting");
+        // CI next launches this disposable test package and captures only its
+        // synthetic dashboard. Production screenshot settings still require PIN.
+        runOnMainSync(home::finish);
+    }
+
     private void screenshotToggle() {
         // This test runs only on the disposable fixture. Start from an absent preference.
         require(
@@ -585,7 +697,7 @@ public final class DeviceChecks extends Instrumentation {
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         pin("Unlock");
         awaitUi(home::ownerPresent, "Open home");
-        click("Developer settings");
+        click("Security settings");
         require(!home.screenshotsAllowed(), "Begin with screenshots blocked");
         verifyCapture(false);
         // performClick() bypasses the touch dispatch that normally resets the idle timer.
@@ -651,6 +763,17 @@ public final class DeviceChecks extends Instrumentation {
         runOnMainSync(activity::finishAndRemoveTask);
         waitForIdleSync();
         require(keyguard.isDeviceLocked(), "Device stays locked after leaving app");
+        android.content.SharedPreferences access = context.getSharedPreferences("screen_capture", Context.MODE_PRIVATE);
+        require(access.edit().putString(AccessPolicy.PREF, "standard").commit(), "Select synthetic ordinary mode");
+        Activity ordinary = startActivitySync(i);
+        awaitUi(() -> current(TextView.class, "Unlock your phone first", false) != null,
+                "Ordinary mode refuses to open over a securely locked device");
+        require(!((MessagesActivity) ordinary).ownerPresent(), "No ordinary content while device locked");
+        require(keyguard.isDeviceLocked(), "Ordinary mode never dismisses keyguard");
+        runOnMainSync(ordinary::finishAndRemoveTask);
+        waitForIdleSync();
+        require(access.edit().remove(AccessPolicy.PREF).commit(), "Restore fixture legacy mode");
+
     }
 
     private void blockedSend(String recipient) {

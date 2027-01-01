@@ -201,3 +201,7 @@ Use an ordinary number you control on a second phone and a spare SIM or test han
 | Recovery and boundaries | Handset role changes, app removal, other independently permitted senders and non-carrier messaging are outside the PIN's authority. Check these before deciding how to use the app. |
 
 For an intended handoff, verify Android app pinning separately if you want the phone holder confined to one screen. A physical acceptance test is still required before using Call Guard for personal protection.
+
+## Dashboard source candidate
+
+The dashboard/access-mode candidate preserves the existing PIN lineage, encrypted storage and role checks. A new host policy test covers explicit choice, legacy migration, malformed preferences and protected defaults. The disposable Android emulator workflow additionally checks the dashboard's migration, search, restricted private access, settings and retained rule state, and captures a synthetic screenshot. Until those jobs and the iPhone Xcode checks succeed on the exact candidate, this is not a verified installed build or release.
