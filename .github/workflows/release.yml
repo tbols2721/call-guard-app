@@ -1,0 +1,257 @@
+name: Android signed release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: callguard-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Local reusable workflows run against this exact run's source, including
+  # when other independent workflows omit a push or a path-filtered change.
+  sms:
+    uses: ./.github/workflows/sms-regression.yml
+  quarantine:
+    uses: ./.github/workflows/quarantine-regression.yml
+  ios:
+    uses: ./.github/workflows/ios-companion.yml
+  security:
+    uses: ./.github/workflows/security.yml
+  unsigned:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      code: ${{ steps.meta.outputs.code }}
+      artifact: ${{ steps.meta.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install pinned Android build tools
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - id: meta
+        run: |
+          set -euo pipefail
+          python3 .github/ci/release_policy.py build-info app/build.gradle >> "$GITHUB_OUTPUT"
+          echo "artifact=callguard-unsigned-release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Build unsigned Android release APK
+        run: ./gradlew --no-daemon --console=plain :app:assembleRelease
+      - name: Verify release artifact and synthetic signer policy
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          CODE: ${{ steps.meta.outputs.code }}
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s .github/ci -p 'test_*.py'
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          candidate=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/zipalign" -c -P 16 4 "$candidate"
+          check() { python3 .github/ci/release_policy.py verify-apk "$tools/aapt2" "$tools/apksigner" "$@"; }
+          check "$candidate" "$VERSION" "$CODE" release/signing-cert.sha256 --unsigned
+          # Ephemeral synthetic signing identity; never a release key, never uploaded.
+          umask 077
+          fixtures=$(mktemp -d "$RUNNER_TEMP/callguard-fixture.XXXXXX")
+          trap 'rm -rf "$fixtures"' EXIT
+          export FIXTURE_PASSWORD=synthetic-test-only
+          keytool -genkeypair -storetype PKCS12 -keystore "$fixtures/test.p12" \
+            -alias callguard-release -keyalg RSA -keysize 2048 -validity 1 \
+            -dname 'CN=Disposable CI fixture, O=Not a release signer' \
+            -storepass:env FIXTURE_PASSWORD -keypass:env FIXTURE_PASSWORD >/dev/null 2>&1
+          keytool -exportcert -keystore "$fixtures/test.p12" -alias callguard-release \
+            -storepass:env FIXTURE_PASSWORD | sha256sum | cut -d' ' -f1 > "$fixtures/cert.sha256"
+          "$tools/apksigner" sign --ks "$fixtures/test.p12" --ks-type PKCS12 --ks-key-alias callguard-release \
+            --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD \
+            --out "$fixtures/synthetic.apk" "$candidate"
+          check "$fixtures/synthetic.apk" "$VERSION" "$CODE" "$fixtures/cert.sha256"
+          if check "$fixtures/synthetic.apk" "$VERSION" "$CODE" release/signing-cert.sha256; then echo 'Wrong signer accepted'; exit 1; fi
+          if check "$fixtures/synthetic.apk" 99.99.99 "$CODE" "$fixtures/cert.sha256"; then echo 'Wrong version accepted'; exit 1; fi
+          if check "$fixtures/synthetic.apk" "$VERSION" "$((CODE+1))" "$fixtures/cert.sha256"; then echo 'Wrong version code accepted'; exit 1; fi
+          if check "$fixtures/synthetic.apk" "$VERSION" "$CODE" "$fixtures/cert.sha256" --unsigned; then echo 'Signed input accepted as unsigned'; exit 1; fi
+          if check "$candidate" "$VERSION" "$CODE" "$fixtures/cert.sha256"; then echo 'Unsigned input accepted as signed'; exit 1; fi
+          echo 'Actual APK signer/version negative cases passed.'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: ${{ steps.meta.outputs.artifact }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  gate:
+    needs: [sms, quarantine, ios, security, unsigned]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      previous: ${{ steps.plan.outputs.previous }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      COMMIT: ${{ github.sha }}
+      VERSION: ${{ needs.unsigned.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Require exact current main, fresh version and unclaimed tag
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$COMMIT" ]]
+          if [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" != "$COMMIT" ]]; then
+            printf 'action=skip\nprevious=\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gh api --paginate "repos/$REPO/releases?per_page=100" | jq -s '.' > "$RUNNER_TEMP/releases.json"
+          result=$(python3 .github/ci/release_policy.py plan "$VERSION" "$RUNNER_TEMP/releases.json")
+          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+          if grep -qx 'action=publish' <<< "$result"; then
+            set +e
+            git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null
+            rc=$?
+            set -e
+            [[ "$rc" == 2 ]] || { echo 'Tag exists or lookup failed; refusing publish'; exit 1; }
+          fi
+
+  sign:
+    needs: [gate, unsigned]
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.action == 'publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: call-guard-release
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      COMMIT: ${{ github.sha }}
+      VERSION: ${{ needs.unsigned.outputs.version }}
+      CODE: ${{ needs.unsigned.outputs.code }}
+      PREVIOUS: ${{ needs.gate.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: sdkmanager --install 'build-tools;36.0.0'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ needs.unsigned.outputs.artifact }}
+          path: ${{ runner.temp }}/candidate
+      - name: Confirm predecessor compatibility and unsigned exact-run APK
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]]
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          python3 .github/ci/release_policy.py verify-apk "$tools/aapt2" "$tools/apksigner" \
+            "$RUNNER_TEMP/candidate/app-release-unsigned.apk" "$VERSION" "$CODE" release/signing-cert.sha256 --unsigned
+          if [[ -n "$PREVIOUS" ]]; then
+            mkdir -p "$RUNNER_TEMP/previous"
+            gh release download "$PREVIOUS" --repo "$REPO" -D "$RUNNER_TEMP/previous" \
+              -p CallGuard.apk -p CallGuard.apk.sha256 -p release-metadata.json
+            python3 .github/ci/release_policy.py previous "$tools/aapt2" "$tools/apksigner" \
+              "$RUNNER_TEMP/previous" "$PREVIOUS" "$VERSION" "$CODE" release/signing-cert.sha256
+          fi
+      - id: package
+        name: Sign and verify pinned certificate
+        env:
+          CALLGUARD_KEYSTORE_B64: ${{ secrets.CALLGUARD_KEYSTORE_B64 }}
+          CALLGUARD_KEYSTORE_PASSWORD: ${{ secrets.CALLGUARD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CALLGUARD_KEYSTORE_B64" && -n "$CALLGUARD_KEYSTORE_PASSWORD" ]] || {
+            echo 'Signing secrets missing; no APK published.'; exit 1;
+          }
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/callguard.XXXXXX.p12")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$CALLGUARD_KEYSTORE_B64" | base64 --decode > "$key"
+          unset CALLGUARD_KEYSTORE_B64
+          cert=$(keytool -exportcert -storetype PKCS12 -keystore "$key" -alias callguard-release \
+            -storepass:env CALLGUARD_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          [[ "$cert" == "$(cat release/signing-cert.sha256)" ]] || { echo 'Release key certificate mismatch'; exit 1; }
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p "$RUNNER_TEMP/distribution"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias callguard-release \
+            --ks-pass env:CALLGUARD_KEYSTORE_PASSWORD --key-pass env:CALLGUARD_KEYSTORE_PASSWORD \
+            --out "$RUNNER_TEMP/distribution/CallGuard.apk" "$RUNNER_TEMP/candidate/app-release-unsigned.apk"
+          unset CALLGUARD_KEYSTORE_PASSWORD
+          python3 .github/ci/release_policy.py verify-apk "$tools/aapt2" "$tools/apksigner" \
+            "$RUNNER_TEMP/distribution/CallGuard.apk" "$VERSION" "$CODE" release/signing-cert.sha256
+          python3 .github/ci/release_policy.py manifest "$RUNNER_TEMP/distribution" "$VERSION" "$CODE" "$COMMIT" release/signing-cert.sha256
+          echo "artifact=callguard-signed-release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ runner.temp }}/distribution/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: [gate, unsigned, sign]
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.action == 'publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      COMMIT: ${{ github.sha }}
+      VERSION: ${{ needs.unsigned.outputs.version }}
+      PREVIOUS: ${{ needs.gate.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ needs.sign.outputs.artifact }}
+          path: ${{ runner.temp }}/distribution
+      - name: Publish complete immutable version from tested main
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]]
+          gh api --paginate "repos/$REPO/releases?per_page=100" | jq -s '.' > "$RUNNER_TEMP/releases.json"
+          result=$(python3 .github/ci/release_policy.py plan "$VERSION" "$RUNNER_TEMP/releases.json")
+          [[ "$result" == "$(printf 'action=publish\nprevious=%s' "$PREVIOUS")" ]] || { echo 'Release list changed; rerun gates'; exit 1; }
+          tag="v$VERSION"
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          rc=$?
+          set -e
+          [[ "$rc" == 2 ]] || { echo 'Tag exists or lookup failed'; exit 1; }
+          cd "$RUNNER_TEMP/distribution"
+          sha256sum -c --strict CallGuard.apk.sha256
+          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft --generate-notes \
+            --title "Call Guard $VERSION for Android" \
+            --notes 'Signed Android APK. This new public signing lineage cannot upgrade old installations using a different certificate. Do not uninstall an existing app to test it. iPhone source is unsigned; no iPhone install package is included.' \
+            CallGuard.apk CallGuard.apk.sha256 release-metadata.json
+          # Never overwrite an upload. A failure leaves a draft, not a partial public release.
+          [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft,assets,targetCommitish \
+            --jq '.isDraft and (.assets | map(.name) | sort == ["CallGuard.apk","CallGuard.apk.sha256","release-metadata.json"])')" == true ]]
+          [[ "$(gh release view "$tag" --repo "$REPO" --json targetCommitish --jq .targetCommitish)" == "$COMMIT" ]] || { echo 'Draft source mismatch'; exit 1; }
+          mkdir -p "$RUNNER_TEMP/uploaded"
+          gh release download "$tag" --repo "$REPO" -D "$RUNNER_TEMP/uploaded" \
+            -p CallGuard.apk -p CallGuard.apk.sha256 -p release-metadata.json
+          for file in CallGuard.apk CallGuard.apk.sha256 release-metadata.json; do
+            cmp "$file" "$RUNNER_TEMP/uploaded/$file"
+          done
+          [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]] || { echo 'Main changed; draft remains unpublished'; exit 1; }
+          gh release edit "$tag" --repo "$REPO" --draft=false --latest
+          gh release view "$tag" --repo "$REPO" --json url,isDraft,assets,targetCommitish

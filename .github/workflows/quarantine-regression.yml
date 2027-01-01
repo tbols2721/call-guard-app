@@ -1,5 +1,6 @@
 name: Filtered SMS recovery checks
 on:
+  workflow_call:
   pull_request:
     branches: [main]
     paths:

@@ -1,5 +1,6 @@
 name: iOS companion
 on:
+  workflow_call:
   pull_request:
     paths: ['ios/**', '.github/workflows/ios-companion.yml']
   push:
