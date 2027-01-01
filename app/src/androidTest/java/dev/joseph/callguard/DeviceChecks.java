@@ -597,6 +597,25 @@ public final class DeviceChecks extends Instrumentation {
         awaitUi(() -> home.isStandardMode() && home.ownerPresent()
                 && current(EditText.class, "App PIN", true) == null, "Explicit ordinary mode");
         awaitUi(() -> current(TextView.class, "Your rules", false) != null, "Show ordinary rules");
+        require(current(TextView.class, "Manage Android setup", false) != null,
+                "Compact Android setup disclosure is visible");
+        require(current(TextView.class, "Change default SMS app", false) == null,
+                "Secondary default SMS action is not in collapsed dashboard");
+        click("Manage Android setup");
+        awaitUi(() -> current(TextView.class, "Change default SMS app", false) != null,
+                "Default SMS action remains available in explicit setup");
+        click("Hide Android setup");
+        awaitUi(() -> current(TextView.class, "Change default SMS app", false) == null,
+                "Collapse setup without changing carrier role");
+        require(SmsTransport.isDefault(context), "Disclosure does not change the SMS role");
+        awaitUi(() -> {
+            View add = current(TextView.class, "Add number", false);
+            if (add == null) return false;
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            int min = Math.round(48 * home.getResources().getDisplayMetrics().density);
+            return add.getGlobalVisibleRect(bounds) && bounds.height() >= min
+                    && bounds.width() >= min;
+        }, "Compact default dashboard exposes an actual visible 48dp Add number action");
         require(current(android.widget.Switch.class, "Block outbound calls", false) == null,
                 "Rule controls collapsed by default");
         click("Rule controls");

@@ -673,7 +673,9 @@ public class OwnerFlowsTest {
         store.add("Fixture", NUMBER, "US", true, false, false);
         MainActivity a = home();
         openRuleControls(a);
-        assertNotNull(label(a.getWindow(), "Automatic SMS blocking is off"));
+        assertNotNull(find(a.getWindow().getDecorView(), TextView.class,
+                v -> v.getText().toString().contains("Carrier texts · Off in Call Guard")));
+        assertNull(label(a.getWindow(), "Automatic SMS blocking is off"));
         assertNotNull(label(a.getWindow(), "Review SMS blocking"));
         assertNull(label(a.getWindow(), "Set up carrier messages"));
         press(a.getWindow(), "Block inbound texts");
@@ -701,10 +703,13 @@ public class OwnerFlowsTest {
                 .denyPermissions(android.Manifest.permission.RECEIVE_SMS);
         new BlockStore(context).add("Fixture", NUMBER, "US", false, true, false);
         MainActivity a = home();
-        assertNotNull(label(a.getWindow(), "SMS protection needs permissions"));
+        assertNotNull(find(a.getWindow().getDecorView(), TextView.class,
+                v -> v.getText().toString().contains("Carrier texts · Check messaging permissions")));
+        assertNull(label(a.getWindow(), "SMS protection needs permissions"));
         assertNotNull(label(a.getWindow(), "Review SMS blocking"));
         assertNull(label(a.getWindow(), "Open messages"));
         press(a.getWindow(), "Review SMS blocking");
+        assertNotNull(label(a.getWindow(), "SMS protection needs permissions"));
         assertNotNull(label(a.getWindow(), "Review messaging permissions"));
         assertNull(label(a.getWindow(), "Set up carrier messages"));
         assertNull(shadowOf(a).peekNextStartedActivityForResult());
@@ -903,7 +908,9 @@ public class OwnerFlowsTest {
         submitPin(PIN);
         until(a::ownerPresent);
         assertNotNull(label(a.getWindow(), "Set up outbound calls"));
-        assertNotNull(label(a.getWindow(), "Outgoing call blocking is off"));
+        assertNull(label(a.getWindow(), "Outgoing call blocking is off"));
+        assertNotNull(find(a.getWindow().getDecorView(), TextView.class,
+                v -> v.getText().toString().contains("Outbound calls · Setup needed · off")));
         assertNotNull(
                 find(
                         a.getWindow().getDecorView(),

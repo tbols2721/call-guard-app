@@ -4,7 +4,7 @@
 
 ## Android
 
-**Source edition · version 0.9.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
+**Source edition · version 0.10.0.** This repository contains app source, local build instructions and synthetic tests. [GitHub Releases](https://github.com/tbols2721/call-guard-app/releases) is the distribution location for signed Android APKs once the protected release workflow publishes them. Earlier release APKs, keys and history are not included. Build a local debug APK with [BUILDING.md](BUILDING.md).
 
 **Prototype limitations:** The recorded checks used host tests and isolated emulators. Carrier delivery, stock Google Messages behavior and the target physical Pixel require separate handset verification. Do not rely on this app as the sole means of blocking calls or messages. Test on a spare phone or disposable emulator first.
 
@@ -22,11 +22,11 @@ Call Guard is a personal phone and messaging blocker for Android 10 and later. T
 
 ## Keep Google Messages for texting
 
-Choose **Settings → Apps → Default apps → SMS app → Messages** on your Pixel. If Call Guard currently holds the SMS role, **Change default SMS app** on the home screen opens Android's default-app settings. Existing Call Guard history stays available under **Call Guard message history**. Restoring Google Messages requires a selection on the device.
+Choose **Settings → Apps → Default apps → SMS app → Messages** on your Pixel. If Call Guard currently holds the SMS role, **Manage Android setup → Change default SMS app** opens Android's default-app settings. Existing Call Guard history stays available under **Call Guard message history**. Restoring Google Messages requires a selection on the device.
 
 The outgoing and incoming call roles work independently of this choice. Android uses one default app for carrier texts across all numbers. With Google Messages selected, Call Guard cannot stop an outgoing text, hide an incoming one, or route a particular conversation into its private inbox. The rule checker identifies inactive text rules. New rules start with only outbound calls blocked when Call Guard is not the default SMS app.
 
-**If SMS still gets through in Android/Google Messages:** check the home screen. "Carrier texts · Off in Call Guard" and "Automatic SMS blocking is off" mean the saved text switches are not enforcing anything in your default messaging app. Tap **Review SMS blocking** for the exact setup or permission issue; this does not switch the default app. If you keep Google Messages, use its supported manual incoming sender block below. Call Guard cannot stop outgoing messages sent from Google Messages. To enforce Call Guard's incoming and outgoing carrier SMS/MMS rules, you must explicitly select Call Guard as the Android default SMS app for every number and grant its required permissions. RCS and other chat apps remain outside these rules.
+**If SMS still gets through in Android/Google Messages:** check the home screen. "Carrier texts · Off in Call Guard" means the saved text switches are not enforcing anything in your default messaging app. Tap **Review SMS blocking** (under **Manage Android setup** if another setup action is shown) for the exact setup or permission issue; this does not switch the default app. If you keep Google Messages, use its supported manual incoming sender block below. Call Guard cannot stop outgoing messages sent from Google Messages. To enforce Call Guard's incoming and outgoing carrier SMS/MMS rules, you must explicitly select Call Guard as the Android default SMS app for every number and grant its required permissions. RCS and other chat apps remain outside these rules.
 
 [Android SMS delivery](https://developer.android.com/reference/android/provider/Telephony) · [Google Messages defaults](https://support.google.com/messages/answer/6089066)
 
@@ -86,7 +86,7 @@ Open **Attempt log**. Logging starts off. Choose 1, 7 or 30 days to record the t
 - **Allow screenshots for testing** remains off on new installs. Changing this setting requires the app PIN; PIN prompts and locked screens remain protected. An explicitly enabled setting can expose unlocked screens in screenshots or recordings.
 - Neither mode replaces the Android screen lock or provides tamper-resistant parental controls. A person with access to an unlocked phone in ordinary mode can change routine rules. Android device credentials and biometrics are not integrated in this candidate.
 
-The existing signed Android release and signing identity are unchanged by this source candidate. See [validation](VALIDATION.md) for the distinction between host checks and installed-device verification.
+The 0.10.0 source preserves the existing signing identity; the published APK remains unchanged until the protected release workflow succeeds. See [validation](VALIDATION.md) for the distinction between host checks and installed-device verification.
 
 ## Updating a locally built installation
 

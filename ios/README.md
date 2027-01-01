@@ -1,6 +1,6 @@
 # Call Guard for iPhone (source-only MVP)
 
-Native SwiftUI companion for iOS 17+. It is separate from the Android application and does not have Android's default SMS/dialer role.
+Native SwiftUI companion for iOS 17+ (source version 0.2.0; not an App Store release). It is separate from the Android application and does not have Android's default SMS/dialer role.
 
 - **Calls:** Apple's Call Directory lets iOS block incoming calls matching a valid, exact international number. Enable the extension yourself in Phone settings. Reload after every edit. This is not an outgoing call blocker.
 - **Messages:** Apple's IdentityLookup can classify eligible SMS/MMS from unknown senders as Junk. Select Call Guard yourself under Messages filtering settings. It cannot filter a known contact, iMessage, every RCS message, or outgoing messages. It does not delete messages or replace Messages. The app cannot query whether the message filter is enabled.

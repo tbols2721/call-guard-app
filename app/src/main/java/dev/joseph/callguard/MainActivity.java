@@ -340,66 +340,62 @@ public final class MainActivity extends InboxActivity {
                 && messaging == Readiness.ACTIVE;
         boolean partial = outgoing == Readiness.ACTIVE || incoming == Readiness.ACTIVE
                 || incoming == Readiness.UNSAVED_ONLY || messaging == Readiness.ACTIVE;
-        ui.text(page, complete ? "Channels active" : partial ? "Protection limited" : "Setup needed", 23);
-        ui.text(page, "Verified Android roles and permissions · not a live call or carrier test.", 14);
-        if (outgoing != Readiness.ACTIVE) {
-            ui.text(page, "Outgoing call blocking is off", 20);
-            ui.text(
-                    page,
-                    outgoing == Readiness.UNAVAILABLE
-                            ? "Android has no call redirection role available in this profile."
-                            : "Calls from the Phone app can reach numbers with a saved block."
-                                    + " Select Call Guard in Android to enable blocking.",
-                    16);
-            role(page, "Outbound calls", RoleManager.ROLE_CALL_REDIRECTION);
+        ui.text(page, complete ? "Channels active" : partial ? "Protection limited" : "Setup needed", 22);
+        ui.text(page, "Outbound calls · " + outgoing.label
+                        + (outgoing == Readiness.ACTIVE ? "" : " · off")
+                        + "\nInbound calls · " + incoming.label
+                        + (incoming == Readiness.ACTIVE || incoming == Readiness.UNSAVED_ONLY ? "" : " · off")
+                        + "\nCarrier texts · " + textStatus()
+                        + (messaging == Readiness.PERMISSIONS ? " · not verified" : ""), 15);
+        ui.text(page, "Android role status, not a live call or carrier test.", 13);
+
+        // A single primary next action on the collapsed dashboard. Readiness is
+        // always visible; every secondary instruction remains in Android setup.
+        if (!showSetup) {
+            if (outgoing == Readiness.MISSING) {
+                role(page, "Outbound calls", RoleManager.ROLE_CALL_REDIRECTION);
+            } else if (messaging != Readiness.ACTIVE) {
+                ui.button(page, "Review SMS blocking", this::reviewSmsBlocking);
+            } else if (incoming == Readiness.MISSING) {
+                role(page, "Inbound calls", RoleManager.ROLE_CALL_SCREENING);
+            } else if (incoming == Readiness.UNSAVED_ONLY) {
+                ui.button(page, "Include saved contacts",
+                        () -> permission(Manifest.permission.READ_CONTACTS));
+            }
         }
-        ui.text(
-                page,
-                "Outbound calls · "
-                        + outgoing.label
-                        + "\nInbound calls · "
-                        + incoming.label
-                        + "\nCarrier texts · "
-                        + textStatus(),
-                15);
-        if (messaging == Readiness.ACTIVE || messaging == Readiness.PERMISSIONS) {
-            ui.text(
-                    page,
-                    "Call Guard is the default SMS app for every number. To use Google Messages"
-                            + " again, select Messages under SMS app.",
-                    15);
-            ui.button(page, "Change default SMS app", this::openDefaultApps);
-        }
-        if (messaging != Readiness.ACTIVE) {
-            boolean permissions = messaging == Readiness.PERMISSIONS;
-            ui.text(
-                    page,
-                    permissions ? "SMS protection needs permissions" : "Automatic SMS blocking is off",
-                    20);
-            ui.text(
-                    page,
-                    permissions
-                            ? "Call Guard is the default SMS app, but required permissions are"
-                                    + " missing. Do not rely on text protection until Android setup"
-                                    + " is complete."
-                            : messaging == Readiness.UNAVAILABLE
-                                    ? "Android does not offer the SMS role in this profile. Call"
-                                            + " Guard cannot enforce its saved text rules here."
-                                    : "Your current SMS app handles messages. Call Guard cannot"
-                                            + " stop its outgoing texts or intercept its incoming"
-                                            + " texts. Google Messages has its own manual incoming"
-                                            + " sender blocks; they do not enforce outgoing rules.",
-                    15);
-            ui.button(page, "Review SMS blocking", this::reviewSmsBlocking);
-        }
-        ui.button(
-                page,
-                showSetup ? "Hide Android setup" : "Manage Android setup",
-                () -> {
-                    showSetup = !showSetup;
-                    render();
-                });
+        ui.button(page, showSetup ? "Hide Android setup" : "Manage Android setup", () -> {
+            showSetup = !showSetup;
+            render();
+        }).setContentDescription(showSetup ? "Hide Android setup details" : "Manage Android setup details");
         if (showSetup) {
+            if (outgoing != Readiness.ACTIVE) {
+                ui.text(page, "Outgoing call blocking is off", 19);
+                ui.text(page, outgoing == Readiness.UNAVAILABLE
+                        ? "Android has no call redirection role available in this profile."
+                        : "Calls from the Phone app can reach numbers with a saved block."
+                            + " Select Call Guard in Android to enable blocking.", 15);
+                role(page, "Outbound calls", RoleManager.ROLE_CALL_REDIRECTION);
+            }
+            if (messaging == Readiness.ACTIVE || messaging == Readiness.PERMISSIONS) {
+                ui.text(page, "Call Guard is the default SMS app for every number. To use"
+                        + " Google Messages again, select Messages under SMS app.", 15);
+                ui.button(page, "Change default SMS app", this::openDefaultApps);
+            }
+            if (messaging != Readiness.ACTIVE) {
+                boolean permissions = messaging == Readiness.PERMISSIONS;
+                ui.text(page, permissions ? "SMS protection needs permissions"
+                        : "Automatic SMS blocking is off", 19);
+                ui.text(page, permissions
+                        ? "Call Guard is the default SMS app, but required permissions are"
+                            + " missing. Do not rely on text protection until Android setup is complete."
+                        : messaging == Readiness.UNAVAILABLE
+                            ? "Android does not offer the SMS role in this profile. Call Guard"
+                                + " cannot enforce its saved text rules here."
+                            : "Your current SMS app handles messages. Call Guard cannot stop its"
+                                + " outgoing texts or intercept its incoming texts. Google Messages"
+                                + " has its own manual incoming sender blocks.", 15);
+                if (!showSmsOptions) ui.button(page, "Review SMS blocking", this::reviewSmsBlocking);
+            }
             ui.text(page, "Android setup", 19);
             role(page, "Inbound calls", RoleManager.ROLE_CALL_SCREENING);
             if (roles != null
