@@ -79,6 +79,11 @@ public class OwnerFlowsTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
+    private static void openRuleControls(MainActivity a) {
+        press(a.getWindow(), "Rule controls");
+        assertNotNull(label(a.getWindow(), "Hide rule controls"));
+    }
+
     private static void until(BooleanSupplier condition) throws Exception {
         long end = System.nanoTime() + 20_000_000_000L;
         while (!condition.getAsBoolean() && System.nanoTime() < end) {
@@ -112,6 +117,7 @@ public class OwnerFlowsTest {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         assertFalse(a.ownerPresent());
         assertNull(label(a.getWindow(), "Add number"));
+        press(a.getWindow(), "Protect every session");
         AlertDialog d = dialog();
         Window w = d.getWindow();
         assertTrue(
@@ -150,6 +156,7 @@ public class OwnerFlowsTest {
     public void ruleChangeSurvivesOnlySuccessfulFreshConfirmation() throws Exception {
         new BlockStore(context).add("Example", NUMBER, "US", true, false, false);
         MainActivity a = home();
+        openRuleControls(a);
         press(a.getWindow(), "Block outbound calls");
         assertTrue(shadowOf(dialog()).getTitle().toString().contains(NUMBER));
         submitPin("111111");
@@ -170,6 +177,7 @@ public class OwnerFlowsTest {
         BlockStore store = new BlockStore(context);
         store.add("Example", NUMBER, "US", false, false, false);
         MainActivity a = home();
+        openRuleControls(a);
         String[] labels = {
             "Block outbound texts",
             "Block outbound calls",
@@ -215,6 +223,7 @@ public class OwnerFlowsTest {
                         false,
                         30));
         MainActivity a = home();
+        openRuleControls(a);
         press(a.getWindow(), "Block outbound texts");
         submitPin(PIN);
         until(() -> label(a.getWindow(), "Cancel pending change") != null);
@@ -240,6 +249,7 @@ public class OwnerFlowsTest {
         MainActivity a = ctl.get();
         submitPin(PIN);
         until(a::ownerPresent);
+        openRuleControls(a);
         press(a.getWindow(), "Remove rule");
         submitPin(PIN);
         ctl.pause().stop();
@@ -509,7 +519,7 @@ public class OwnerFlowsTest {
     public void testingScreenshotsRequirePinAndNeverExposePinWindows() throws Exception {
         MainActivity home = home();
         assertTrue(secure(home.getWindow()));
-        press(home.getWindow(), "Developer settings");
+        press(home.getWindow(), "Security settings");
         press(home.getWindow(), "Allow screenshots for testing");
         dialog().getButton(-2).performClick();
         shadowOf(Looper.getMainLooper()).idle();
@@ -539,7 +549,7 @@ public class OwnerFlowsTest {
         until(() -> !secure(inbox.getWindow()));
         ctl.pause();
         assertTrue(secure(inbox.getWindow()));
-        press(home.getWindow(), "Developer settings");
+        press(home.getWindow(), "Security settings");
         press(home.getWindow(), "Allow screenshots for testing");
         submitPin(PIN);
         until(() -> !home.screenshotsAllowed());
@@ -559,10 +569,10 @@ public class OwnerFlowsTest {
         ActivityController<MainActivity> ctl =
                 Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = ctl.get();
-        assertNull(label(a.getWindow(), "Developer settings"));
+        assertNull(label(a.getWindow(), "Security settings"));
         submitPin(PIN);
         until(a::ownerPresent);
-        press(a.getWindow(), "Developer settings");
+        press(a.getWindow(), "Security settings");
         press(a.getWindow(), "Require PIN for each action");
         assertTrue(a.repeatPin());
         dialog().getButton(-2).performClick();
@@ -576,6 +586,7 @@ public class OwnerFlowsTest {
         assertNotNull(field(dialog().getWindow(), "App PIN"));
         dialog().getButton(-2).performClick();
         press(a.getWindow(), "Back to rules");
+        openRuleControls(a);
         press(a.getWindow(), "Block outbound texts");
         assertFalse(rules.load().get(0).outboundText);
         assertTrue(rules.load().get(0).outbound);
@@ -586,6 +597,7 @@ public class OwnerFlowsTest {
         press(a.getWindow(), "Private messages");
         assertFalse(dialog().isShowing());
         press(a.getWindow(), "Back to rules");
+        openRuleControls(a);
         press(a.getWindow(), "Remove rule");
         assertNull(label(dialog().getWindow(), "App PIN"));
         dialog().getButton(-2).performClick();
@@ -660,6 +672,7 @@ public class OwnerFlowsTest {
         BlockStore store = new BlockStore(context);
         store.add("Fixture", NUMBER, "US", true, false, false);
         MainActivity a = home();
+        openRuleControls(a);
         assertNotNull(label(a.getWindow(), "Automatic SMS blocking is off"));
         assertNotNull(label(a.getWindow(), "Review SMS blocking"));
         assertNull(label(a.getWindow(), "Set up carrier messages"));
@@ -705,6 +718,7 @@ public class OwnerFlowsTest {
         org.robolectric.shadows.ShadowTelephony.ShadowSms.setDefaultSmsPackage(
                 GoogleSenderControls.PACKAGE);
         MainActivity a = home();
+        openRuleControls(a);
         String label = "Block sender in Google Messages";
         press(a.getWindow(), label);
         press(dialog().getWindow(), "Cancel");
@@ -751,6 +765,7 @@ public class OwnerFlowsTest {
         BlockStore store = new BlockStore(context);
         store.add("Test", NUMBER, "US", true, false, false);
         MainActivity a = home();
+        openRuleControls(a);
         org.robolectric.shadows.ShadowTelephony.ShadowSms.setDefaultSmsPackage("example.sms");
         press(a.getWindow(), "Block sender in Google Messages");
         assertEquals("Google Messages is not the default", shadowOf(dialog()).getTitle());
@@ -793,6 +808,8 @@ public class OwnerFlowsTest {
         assertNull(label(a.getWindow(), "Google Messages sender blocks"));
         press(a.getWindow(), "Private rules");
         submitPin(PIN);
+        until(() -> label(a.getWindow(), "Rule controls") != null);
+        openRuleControls(a);
         until(() -> label(a.getWindow(), "Google Messages sender blocks") != null);
         press(a.getWindow(), "Google Messages sender blocks");
         android.widget.ListView picker = dialog().getListView();
@@ -1206,10 +1223,101 @@ public class OwnerFlowsTest {
         assertNotNull(label(a.getWindow(), "No ordinary rules."));
         press(a.getWindow(), "Private rules");
         submitPin(PIN);
+        until(() -> label(a.getWindow(), "Rule controls") != null);
+        openRuleControls(a);
         until(() -> label(a.getWindow(), "Block outbound texts") != null);
         assertFalse(((Switch) label(a.getWindow(), "Block outbound texts")).isChecked());
         assertTrue(((Switch) label(a.getWindow(), "Block outbound calls")).isChecked());
         assertFalse(((Switch) label(a.getWindow(), "Block inbound calls")).isChecked());
         assertTrue(((Switch) label(a.getWindow(), "Block inbound texts")).isChecked());
     }
+    @Test
+    public void ordinaryModeFirstRunAndSensitiveEnrollmentStaySeparate() throws Exception {
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertFalse(a.ownerPresent());
+        press(a.getWindow(), "Use ordinary mode");
+        until(a::ownerPresent);
+        assertTrue(a.isStandardMode());
+        assertFalse(new PinStore(context).configured());
+        press(a.getWindow(), "Add number");
+        AlertDialog editor = dialog();
+        field(editor.getWindow(), "Phone number").setText(NUMBER);
+        editor.getButton(-1).performClick();
+        assertNull(label(dialog().getWindow(), "App PIN"));
+        assertTrue(new BlockStore(context).load().isEmpty());
+        dialog().getButton(-1).performClick();
+        until(() -> new BlockStore(context).load().size() == 1);
+        assertFalse(new PinStore(context).configured());
+        press(a.getWindow(), "Private rules");
+        AlertDialog gate = dialog();
+        assertNotNull(field(gate.getWindow(), "New app PIN, 6–12 digits"));
+        gate.getButton(-2).performClick();
+        assertNull(label(a.getWindow(), "Add private rule"));
+        press(a.getWindow(), "Private rules");
+        gate = dialog();
+        field(gate.getWindow(), "New app PIN, 6–12 digits").setText(PIN);
+        field(gate.getWindow(), "Confirm new app PIN").setText(PIN);
+        gate.getButton(-1).performClick();
+        until(() -> label(a.getWindow(), "Add private rule") != null);
+        assertTrue(new PinStore(context).configured());
+        press(a.getWindow(), "Back to ordinary rules");
+        assertNotNull(label(a.getWindow(), "Add number"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61));
+        assertTrue("Ordinary navigation has no needless session PIN timer", a.ownerPresent());
+    }
+
+    @Test
+    public void configuredLegacyPinCannotSilentlyDowngradeAndModeChangeRequiresFreshPin()
+            throws Exception {
+        MainActivity a = home();
+        assertFalse(a.isStandardMode());
+        press(a.getWindow(), "Security settings");
+        press(a.getWindow(), "Use ordinary mode");
+        submitPin("111111");
+        until(() -> field(dialog().getWindow(), "App PIN").getError() != null);
+        assertFalse(a.isStandardMode());
+        dialog().getButton(-2).performClick();
+        press(a.getWindow(), "Use ordinary mode");
+        submitPin(PIN);
+        until(a::isStandardMode);
+        assertTrue(a.ownerPresent());
+        press(a.getWindow(), "Security settings");
+        submitPin(PIN);
+        until(() -> label(a.getWindow(), "Protect every session") != null);
+        press(a.getWindow(), "Protect every session");
+        submitPin(PIN);
+        until(() -> !a.isStandardMode() && !a.ownerPresent());
+        assertNotNull(field(dialog().getWindow(), "App PIN"));
+        submitPin(PIN);
+        until(a::ownerPresent);
+        assertFalse(a.isStandardMode());
+    }
+
+    @Test
+    public void standardPrivateAreaClosesOnBackgroundAndSearchCannotRevealPrivateRule()
+            throws Exception {
+        BlockStore store = new BlockStore(context);
+        store.add(new BlockStore.Entry("Private fixture", java.util.List.of(NUMBER), "US",
+                true, true, true, true, true, 30));
+        new PinStore(context).authenticate(PIN.toCharArray(), true);
+        context.getSharedPreferences("screen_capture", Context.MODE_PRIVATE).edit()
+                .putString(AccessPolicy.PREF, "standard").commit();
+        ActivityController<MainActivity> ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = ctl.get();
+        assertTrue(a.ownerPresent());
+        field(a.getWindow(), "Search rules").setText("Private fixture");
+        assertNull(label(a.getWindow(), "Private fixture"));
+        press(a.getWindow(), "Private rules");
+        submitPin(PIN);
+        until(() -> label(a.getWindow(), "Private fixture") != null);
+        ctl.pause().stop();ctl.restart().start().resume();
+        assertTrue(a.ownerPresent());
+        assertNull(label(a.getWindow(), "Private fixture"));
+        assertNotNull(label(a.getWindow(), "Add number"));
+        press(a.getWindow(), "Private rules");
+        assertNotNull(field(dialog().getWindow(), "App PIN"));
+        dialog().getButton(-2).performClick();
+        assertNull(label(a.getWindow(), "Private fixture"));
+    }
+
 }

@@ -17,6 +17,8 @@ public final class MainActivity extends InboxActivity {
     private GoogleSenderControls googleSenders;
     private RoleManager roles;
     private boolean showSetup, showSmsOptions, privateView, logView, developerView, inboxView;
+    private String ruleSearch = "";
+    private String expandedRule;
     private static final int REQUEST_ROLE = 29;
     private static final int REQUEST_PERMISSION = 34;
     private static final String SMS_SETUP_IN_PROGRESS = "sms_setup_in_progress";
@@ -134,6 +136,8 @@ public final class MainActivity extends InboxActivity {
         inboxView = false;
         privateView = false;
         logView = false;
+        ruleSearch = "";
+        expandedRule = null;
         updateBackNavigation();
         refresh.removeCallbacks(refreshRules);
     }
@@ -150,6 +154,9 @@ public final class MainActivity extends InboxActivity {
         developerView = false;
         privateView = false;
         logView = false;
+        ruleSearch = "";
+        expandedRule = null;
+        leaveSensitiveArea();
         render();
     }
 
@@ -197,42 +204,37 @@ public final class MainActivity extends InboxActivity {
         readSetup();
         if (privateView) {
             ui.header(page, "Private rules", this::lockNow);
-            ui.button(
-                    page,
-                    "Back to ordinary rules",
-                    () -> {
-                        privateView = false;
-                        render();
-                    });
-            setupPanel(page);
-            ui.button(page, "Add private rule", () -> edit(null));
-            renderRules(page);
+            ui.button(page, "Back to ordinary rules", this::backToRules);
+            ui.text(page, "These rules and their numbers are excluded from ordinary rules and the checker.", 16);
+            ui.primary(page, "Add private rule", () -> edit(null));
+            renderRuleSearch(page);
             return;
         }
         ui.header(page, "Call Guard", this::lockNow);
         setupPanel(page);
-        LinearLayout actions = ui.actions(page);
-        ui.action(actions, "Add number", () -> edit(null));
-        ui.action(actions, "Check number without calling", this::check);
-        ui.text(page, "Your rules", 20);
-        renderRules(page);
-        ui.text(page, "Tools", 20);
+        ui.section(page, "Your rules");
+        ui.primary(page, "Add number", () -> edit(null));
+        ui.button(page, "Check number without calling", this::check);
+        renderRuleSearch(page);
+        ui.section(page, "Activity & privacy");
         LinearLayout tools = ui.actions(page);
         ui.action(
                 tools,
                 "Private rules",
                 () ->
-                        confirmOwner(
+                        confirmSensitive(
                                 "Open private rules",
                                 () -> {
                                     privateView = true;
+                                    ruleSearch = "";
+                                    expandedRule = null;
                                     render();
                                 }));
         ui.action(
                 tools,
                 "Attempt log",
                 () ->
-                        confirmOwner(
+                        confirmSensitive(
                                 "Open attempt log",
                                 () -> {
                                     logView = true;
@@ -248,10 +250,14 @@ public final class MainActivity extends InboxActivity {
                 });
         ui.button(
                 page,
-                "Developer settings",
+                "Security settings",
                 () -> {
-                    developerView = true;
-                    render();
+                    Runnable openSettings = () -> {
+                        developerView = true;
+                        render();
+                    };
+                    if (isStandardMode()) confirmSensitive("Open security settings", openSettings);
+                    else openSettings.run();
                 });
         try {
             String error = store.getLastError();
@@ -268,9 +274,17 @@ public final class MainActivity extends InboxActivity {
     }
 
     private void developerSettings(LinearLayout page) {
-        ui.header(page, "Developer settings", this::lockNow);
+        ui.header(page, "Security settings", this::lockNow);
         ui.button(page, "Back to rules", this::backToRules);
         LinearLayout settings = ui.card(page);
+        ui.text(settings, isStandardMode() ? "Ordinary navigation" : "Protected sessions", 22);
+        ui.text(settings, isStandardMode()
+                ? "Ordinary rules and messages open on an unlocked phone. Private and filtered history, recovery, and security changes still use the app PIN."
+                : "An app PIN protects entry and inactivity. You can require another PIN for routine actions.", 15);
+        ui.button(settings, isStandardMode() ? "Protect every session" : "Use ordinary mode",
+                () -> requestAccessMode(isStandardMode() ? AccessPolicy.Mode.PROTECTED
+                        : AccessPolicy.Mode.STANDARD, () -> ui.note("Could not save access mode.")));
+        if (!isStandardMode()) {
         Switch pin = ui.toggle(settings, "Require PIN for each action", repeatPin());
         ui.text(
                 settings,
@@ -291,6 +305,7 @@ public final class MainActivity extends InboxActivity {
                                 render();
                             });
                 });
+        }
         screenshotSwitch(settings);
         ui.text(
                 settings,
@@ -320,6 +335,13 @@ public final class MainActivity extends InboxActivity {
     }
 
     private void setupPanel(LinearLayout page) {
+        page = ui.card(page);
+        boolean complete = outgoing == Readiness.ACTIVE && incoming == Readiness.ACTIVE
+                && messaging == Readiness.ACTIVE;
+        boolean partial = outgoing == Readiness.ACTIVE || incoming == Readiness.ACTIVE
+                || incoming == Readiness.UNSAVED_ONLY || messaging == Readiness.ACTIVE;
+        ui.text(page, complete ? "Channels active" : partial ? "Protection limited" : "Setup needed", 23);
+        ui.text(page, "Verified Android roles and permissions · not a live call or carrier test.", 14);
         if (outgoing != Readiness.ACTIVE) {
             ui.text(page, "Outgoing call blocking is off", 20);
             ui.text(
@@ -423,20 +445,59 @@ public final class MainActivity extends InboxActivity {
         }
     }
 
+    private void renderRuleSearch(LinearLayout page) {
+        EditText search = ui.field(page, "Search rules", InputType.TYPE_CLASS_TEXT);
+        search.setSingleLine(true);
+        search.setText(ruleSearch);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        page.addView(list);
+        renderRules(list);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (!ownerPresent()) return;
+                ruleSearch = s.toString();
+                refresh.removeCallbacks(refreshRules);
+                list.removeAllViews();
+                renderRules(list);
+            }
+            @Override public void afterTextChanged(android.text.Editable e) {}
+        });
+    }
+
+    private boolean matchesSearch(BlockStore.Entry entry) {
+        String query = ruleSearch.trim().toLowerCase(java.util.Locale.ROOT);
+        return query.isEmpty() || entry.label.toLowerCase(java.util.Locale.ROOT).contains(query)
+                || entry.numbers.stream().anyMatch(n -> n.contains(query));
+    }
+
+    private String ruleSummary(BlockStore.Entry e) {
+        java.util.ArrayList<String> blocked = new java.util.ArrayList<>();
+        if (e.outbound) blocked.add("Outgoing calls");
+        if (e.inbound) blocked.add("Incoming calls");
+        if (e.outboundText) blocked.add("Outgoing texts");
+        if (e.inboundText) blocked.add("Incoming texts");
+        return blocked.isEmpty() ? "No saved block rules" : "Saved blocks: " + String.join(" · ", blocked);
+    }
+
     private void renderRules(LinearLayout page) {
         try {
             boolean any = false;
             long next = Long.MAX_VALUE;
             java.util.Map<String, Long> waits = store.pendingTimes();
             for (BlockStore.Entry e : store.load()) {
-                if (e.privateMessages != privateView) continue;
+                if (e.privateMessages != privateView || !matchesSearch(e)) continue;
                 any = true;
                 LinearLayout card = ui.card(page);
                 String numbers = String.join(", ", e.numbers);
-                ui.text(card, e.label.isEmpty() ? numbers : e.label + " · " + numbers, 19);
+                ui.text(card, e.label.isEmpty() ? numbers : e.label, 19);
+                if (!e.label.isEmpty()) ui.text(card, numbers, 15);
+                ui.text(card, ruleSummary(e), 15);
                 long wait = waits.getOrDefault(e.e164, 0L);
+                boolean expanded = e.e164.equals(expandedRule);
                 for (BlockStore.BlockControl control : BlockStore.BlockControl.values()) {
-                    quickSwitch(card, e, control, wait == 0);
+                    if (expanded) quickSwitch(card, e, control, wait == 0);
                     String warning = callWarning(e, control);
                     if (!warning.isEmpty()) ui.text(card, warning, 15);
                     if (control == BlockStore.BlockControl.INBOUND_CALLS && e.inbound) {
@@ -451,13 +512,17 @@ public final class MainActivity extends InboxActivity {
                 }
                 String textWarning = textWarning(e);
                 if (!textWarning.isEmpty()) ui.text(card, textWarning, 15);
-                googleSenders.addTo(card, e);
+                if (expanded) googleSenders.addTo(card, e);
                 if (!textWarning.isEmpty() && messaging == Readiness.MISSING)
                     ui.text(
                             card,
                             "To enforce Call Guard's SMS rules, review SMS blocking above."
                                     + " The Google Messages control is manual and incoming only.",
                             14);
+                ui.button(card, expanded ? "Hide rule controls" : "Rule controls", () -> {
+                    expandedRule = expanded ? null : e.e164;
+                    render();
+                }).setContentDescription((expanded ? "Hide rule controls for " : "Rule controls for ") + (e.label.isEmpty()?e.e164:e.label));
                 if (wait > 0) {
                     ui.text(
                             card,
@@ -484,9 +549,9 @@ public final class MainActivity extends InboxActivity {
                 }
                 ui.text(card, "Unblock delay · " + delayLabel(e.delayMinutes), 14);
                 ui.button(card, "Edit rule", () -> edit(e));
-                ui.button(card, "Remove rule", () -> confirmChange(e, null, null));
+                if (expanded) ui.button(card, "Remove rule", () -> confirmChange(e, null, null));
             }
-            if (!any) ui.text(page, privateView ? "No private rules." : "No ordinary rules.", 15);
+            if (!any) ui.text(page, ruleSearch.trim().isEmpty() ? (privateView ? "No private rules." : "No ordinary rules.") : "No matching rules.", 15);
             if (next != Long.MAX_VALUE) refresh.postDelayed(refreshRules, Math.min(60000, next));
         } catch (RuntimeException ex) {
             ui.text(page, ex.getMessage(), 15);
@@ -527,17 +592,10 @@ public final class MainActivity extends InboxActivity {
             BlockStore.Entry old, BlockStore.Entry target, AlertDialog editor, String title) {
         boolean delayed = old != null && old.mustWait(target);
         String who = old == null ? target.e164 : old.e164;
-        confirmAction(
-                title
-                        + who
-                        + "?"
-                        + (delayed
-                                ? " The saved outbound settings stay in place for "
-                                        + delayLabel(old.delayMinutes)
-                                        + "."
-                                : ""),
-                target == null,
-                () -> {
+        String confirmation = title + who + "?"
+                + (delayed ? " The saved outbound settings stay in place for "
+                        + delayLabel(old.delayMinutes) + "." : "");
+        Runnable change = () -> {
                     try {
                         boolean queued = false;
                         if (old == null) store.add(target);
@@ -564,7 +622,11 @@ public final class MainActivity extends InboxActivity {
                     } catch (RuntimeException ex) {
                         ui.note(ex.getMessage());
                     }
-                });
+                };
+        boolean privateChange = (old != null && old.privateMessages)
+                || (target != null && target.privateMessages);
+        if (isStandardMode() && privateChange) requirePin(confirmation, change);
+        else confirmAction(confirmation, target == null, change);
     }
 
     private void renderLog(LinearLayout page) {
@@ -572,10 +634,7 @@ public final class MainActivity extends InboxActivity {
         ui.button(
                 page,
                 "Back to ordinary rules",
-                () -> {
-                    logView = false;
-                    render();
-                });
+                this::backToRules);
         AttemptLog log = new AttemptLog(this);
         ui.text(
                 page,

@@ -50,8 +50,49 @@ abstract class OwnerActivity extends Activity {
         return captureSettings.edit().putBoolean(SCREENSHOTS, allow).commit();
     }
 
+    final AccessPolicy.Mode accessMode() {
+        try {
+            return AccessPolicy.resolve(
+                    captureSettings.getString(AccessPolicy.PREF, null), pins.configured());
+        } catch (ClassCastException invalid) {
+            return AccessPolicy.Mode.PROTECTED;
+        }
+    }
+
+    final boolean isStandardMode() {
+        return accessMode() == AccessPolicy.Mode.STANDARD;
+    }
+
     final boolean repeatPin() {
-        return captureSettings.getBoolean("repeat_pin", true);
+        return AccessPolicy.requiresRoutinePin(
+                accessMode(), captureSettings.getBoolean("repeat_pin", true));
+    }
+
+    private boolean deviceLocked() {
+        android.app.KeyguardManager keyguard = getSystemService(android.app.KeyguardManager.class);
+        return keyguard == null || keyguard.isDeviceLocked();
+    }
+
+    private boolean saveMode(AccessPolicy.Mode next) {
+        return captureSettings.edit().putString(AccessPolicy.PREF, AccessPolicy.stored(next)).commit();
+    }
+
+    /** Change a configured policy only after the existing credential is freshly verified. */
+    final void requestAccessMode(AccessPolicy.Mode next, Runnable failed) {
+        if (!ownerPresent() || next == accessMode() || next == AccessPolicy.Mode.CHOICE) return;
+        String title = next == AccessPolicy.Mode.STANDARD
+                ? "Use ordinary navigation? Public rules and ordinary messages open on an unlocked phone. Private history, recovery and security settings still require the app PIN."
+                : "Protect every app session? The app PIN is required to open Call Guard.";
+        requirePin(title, () -> {
+            if (saveMode(next)) lockNow();
+            else failed.run();
+        });
+    }
+
+    final void leaveSensitiveArea() {
+        if (!isStandardMode()) return;
+        sensitiveSession = false;
+        handler.removeCallbacks(timeout);
     }
 
     final boolean setRepeatPin(boolean enabled) {
@@ -82,6 +123,7 @@ abstract class OwnerActivity extends Activity {
     private AlertDialog gate;
     private boolean foreground;
     private boolean unlocked;
+    private boolean sensitiveSession;
     private int epoch;
 
     protected abstract void opened();
@@ -153,12 +195,14 @@ abstract class OwnerActivity extends Activity {
 
     private void resetTimer() {
         handler.removeCallbacks(timeout);
-        handler.postDelayed(timeout, 60000);
+        if (AccessPolicy.needsInactivityLock(accessMode(), sensitiveSession))
+            handler.postDelayed(timeout, 60000);
     }
 
     private void lock() {
         epoch++;
         unlocked = false;
+        sensitiveSession = false;
         updateCapturePolicy();
         handler.removeCallbacks(timeout);
         if (gate != null) {
@@ -183,11 +227,32 @@ abstract class OwnerActivity extends Activity {
     }
 
     final boolean ownerPresent() {
-        return foreground && unlocked;
+        return foreground && unlocked && (!isStandardMode() || !deviceLocked());
     }
 
     private void showLogin() {
         if (unlocked || gate != null || !foreground) return;
+        AccessPolicy.Mode mode = accessMode();
+        if (mode != AccessPolicy.Mode.PROTECTED && deviceLocked()) {
+            Ui ui = new Ui(this);
+            LinearLayout page = ui.page();
+            ui.text(page, "Unlock your phone first", 24);
+            ui.text(page, "Ordinary navigation and initial setup require an unlocked device.", 16);
+            ui.button(page, "Try again", this::showLogin);
+            return;
+        }
+        if (mode == AccessPolicy.Mode.CHOICE) {
+            showModeChoice();
+            return;
+        }
+        if (mode == AccessPolicy.Mode.STANDARD) {
+            if (!AccessPolicy.mayOpenOrdinary(mode, deviceLocked())) return;
+            unlocked = true;
+            resetTimer();
+            opened();
+            updateCapturePolicy();
+            return;
+        }
         FrameLayout cover = new FrameLayout(this);
         Button unlock = new Button(this);
         unlock.setText("Unlock Call Guard");
@@ -206,6 +271,34 @@ abstract class OwnerActivity extends Activity {
                 });
     }
 
+    private void showModeChoice() {
+        Ui ui = new Ui(this);
+        LinearLayout page = ui.page();
+        ui.text(page, "Call Guard", 30);
+        ui.text(page, "Choose how Call Guard opens", 22);
+        ui.text(page, "Both modes keep your rules and private message storage local. You can change this choice from Security settings.", 16);
+        LinearLayout recommended = ui.card(page);
+        ui.text(recommended, "Ordinary navigation · Recommended", 20);
+        ui.text(recommended, "Open ordinary rules and messages on an unlocked phone without an app PIN. Private rules, filtered messages, recovery and security settings use a separate PIN.", 16);
+        ui.button(recommended, "Use ordinary mode", () -> chooseFirstMode(AccessPolicy.Mode.STANDARD));
+        LinearLayout protectedCard = ui.card(page);
+        ui.text(protectedCard, "Protected sessions", 20);
+        ui.text(protectedCard, "Require the app PIN to open Call Guard, after leaving it, and after one minute of inactivity. Choose whether routine actions ask again.", 16);
+        ui.button(protectedCard, "Protect every session", () -> chooseFirstMode(AccessPolicy.Mode.PROTECTED));
+    }
+
+    private void chooseFirstMode(AccessPolicy.Mode mode) {
+        if (!foreground || accessMode() != AccessPolicy.Mode.CHOICE || gate != null) return;
+        if (saveMode(mode)) showLogin();
+        else new Ui(this).note("Could not save your choice. Try again.");
+    }
+
+    final void confirmSensitive(String title, Runnable action) {
+        if (!ownerPresent() || gate != null) return;
+        if (AccessPolicy.requiresSensitivePin(accessMode(), repeatPin())) requirePin(title, action);
+        else action.run();
+    }
+
     final void confirmOwner(String title, Runnable action) {
         if (!ownerPresent() || gate != null) return;
         if (repeatPin()) requirePin(title, action);
@@ -214,7 +307,7 @@ abstract class OwnerActivity extends Activity {
 
     final void confirmAction(String title, boolean destructive, Runnable action) {
         if (!ownerPresent() || gate != null) return;
-        if (repeatPin() || !destructive) {
+        if (!isStandardMode() && (repeatPin() || !destructive)) {
             confirmOwner(title, action);
             return;
         }
@@ -233,14 +326,18 @@ abstract class OwnerActivity extends Activity {
     }
 
     final void requirePin(String title, Runnable action) {
-        if (ownerPresent() && gate == null)
-            prompt(
-                    title,
-                    false,
-                    "Confirm",
-                    () -> {
-                        if (ownerPresent()) action.run();
-                    });
+        if (!ownerPresent() || gate != null) return;
+        boolean enroll = !pins.configured();
+        prompt(
+                enroll ? "Set app PIN · " + title : title,
+                enroll,
+                enroll ? "Set PIN" : "Confirm",
+                () -> {
+                    if (!ownerPresent()) return;
+                    sensitiveSession = true;
+                    resetTimer();
+                    action.run();
+                });
     }
 
     private EditText pinField(LinearLayout parent, String hint) {

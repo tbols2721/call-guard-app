@@ -8,6 +8,8 @@ Native SwiftUI companion for iOS 17+. It is separate from the Android applicatio
 - One validated local rule snapshot in an App Group; writes are atomic and protected until first device unlock. Rules are not a contact list or a message archive. No contact permission, network, analytics, server, message body access, or inbox. Message Filter reads only and never writes. Missing/invalid snapshot gives no new block entries or message filter decision. Failed system reload may leave an earlier Call Directory list; use Settings to disable if necessary. Rule storage errors are visible; do not assume enabled means the latest list was loaded.
 - This is not a parental-control or tamper-resistant blocker. It depends on user-enabled iOS settings.
 
+The redesigned native dashboard separates call extension status from saved rules. Search local numbers; add or edit in a sheet, and confirm removal. The app cannot verify Message Filter activation, cannot provide Android-style private SMS history, and cannot promise screenshot prevention. The dashboard update requires hosted Xcode and physical-device verification; no signed iPhone binary is produced here.
+
 ## Build and setup
 
 On a Mac with Xcode 16+ and the iOS simulator SDK, open the checked-in Xcode project:

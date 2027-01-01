@@ -29,7 +29,7 @@ Use Java 25 for the Android build and CI wrapper script; Android SDK 36 / build 
 ./scripts/test-directions.sh
 ./scripts/test-protection.sh
 ```
-It requires actual XML test reports and fails errors/failures. The quarantine build separately assembles debug and AndroidTest APKs, saves them for three days, and downloads them into a new disposable emulator job (Java 21, Android 15 API 35/default x86_64). That job installs both, uses the emulator's SMS role, exercises actual encrypted history and PIN-gated recovery, and requires the phase PASS marker and success instrumentation result. Do not repeat those role changes on an owner's phone.
+It requires actual XML test reports and fails errors/failures. The quarantine build separately assembles debug and AndroidTest APKs, saves them for three days, and downloads them into a new disposable emulator job (Java 21, Android 15 API 35/default x86_64). That job installs both, uses the emulator's SMS role, exercises actual encrypted history and PIN-gated recovery, and requires the phase PASS marker and success instrumentation result. The same disposable emulator then exercises dashboard mode migration, sensitive access, collapsed rule controls and local search with synthetic rules. The dashboard screenshot artifact uses only synthetic data and expires after three days. Do not repeat those role changes on an owner's phone.
 
 The iOS companion runs `swift test` in ios and builds the unsigned Debug simulator app via Xcode, then validates app executable, bundle IDs, shared application group and both embedded extension identifiers/extension points and executables. It does not create a signed IPA, request Apple credentials, or exercise physical iPhone behavior.
 

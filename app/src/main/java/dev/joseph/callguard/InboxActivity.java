@@ -90,6 +90,16 @@ abstract class InboxActivity extends OwnerActivity {
             observedRules = null;
         }
         cancelHistory();
+        // Standard mode automatically reopens ordinary navigation. It must
+        // never restore a protected-folder draft or deferred picker result
+        // after the private session ends without another PIN.
+        if (isStandardMode() && !"SHARED".equals(section)) {
+            picking = false;
+            restoreComposer = false;
+            selected = null;
+            toDraft = "";
+            bodyDraft = "";
+        }
         page = null;
         thread = null;
         offset = 0;
@@ -133,9 +143,9 @@ abstract class InboxActivity extends OwnerActivity {
                                             offset = 0;
                                             list();
                                         };
-                                if ("SHARED".equals(folder)) open.run();
+                                if ("SHARED".equals(folder)) { leaveSensitiveArea(); open.run(); }
                                 else
-                                    confirmOwner("Open " + sectionName(folder) + " messages", open);
+                                    confirmSensitive("Open " + sectionName(folder) + " messages", open);
                             });
         } else
             ui.button(

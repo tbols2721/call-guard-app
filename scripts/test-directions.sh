@@ -23,5 +23,8 @@ src="$project_dir/app/src/main/java/dev/joseph/callguard"
 classpath="$json_jar:$phone_jar:$android_jar"
 mkdir -p -- "$out"
 java com.sun.tools.javac.Main -source 11 -target 11 -classpath "$classpath" -d "$out" \
-    "$src/NumberRules.java" "$src/BlockStore.java" "$project_dir/tests/DirectionRulesTest.java"
+    "$src/NumberRules.java" "$src/BlockStore.java" "$src/AccessPolicy.java" \
+    "$project_dir/tests/DirectionRulesTest.java" "$project_dir/tests/AccessPolicyHostTest.java"
 java -ea -classpath "$out:$classpath" dev.joseph.callguard.DirectionRulesTest
+
+java -ea -classpath "$out:$classpath" dev.joseph.callguard.AccessPolicyHostTest
