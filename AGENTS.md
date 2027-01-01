@@ -1,0 +1,8 @@
+# Agent guide
+
+Read README.md, BUILDING.md, VALIDATION.md and ios/README.md before changes.
+
+- Android source is in app/; native iPhone source and extensions live in ios/. Keep the Android Gradle wrapper, application IDs, and iOS bundle/extension identifiers stable.
+- Android carrier SMS blocking requires the exclusive default SMS role; never claim to block Google Messages, RCS or other apps when Call Guard does not hold that role. Preserve private and filtered history, PIN-gated recovery and explicit user choices. Do not bypass role or permission checks with accessibility, root, or notification interception.
+- Use the committed wrapper: `./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug`. For recovery changes also compile and run Android instrumentation in a disposable emulator per VALIDATION.md. From ios/ run `swift test` and the documented unsigned Xcode app/extension build on macOS. Separate emulator checks from physical carrier/device validation.
+- Keep security and regression workflows enabled. Never commit SMS content, real phone numbers, logs with personal data, signing keys, local.properties, or build output. Use synthetic numbers and test keys. Do not install, change default apps, sign, or release without authorization.
