@@ -41,8 +41,12 @@ Android/host regressions, actual quarantine instrumentation on a disposable
 AOSP emulator, unsigned iPhone simulator build/extensions, secret and dependency
 checks, and builds the unsigned Android release APK. These reusable jobs share
 that workflow run's exact source commit; path filters on standalone workflows
-do not waive any release gate. Pull requests execute all those gates and an
-actual APK signing test using a disposable synthetic key. The synthetic key
+do not waive any release gate. Main Gradle consumers run in sequence. Pull
+requests run all standalone test and security workflows without path filters,
+plus the release workflow's actual APK signing test using a disposable
+synthetic key. Gradle repository HTTP 429 failures have a bounded retry (two
+backoffs) only during dependency resolution; tests, build assertions and
+other errors remain failures. The synthetic key
 and signed fixture are removed; only an unsigned candidate from main is staged
 for the protected signer. No PR has access to production signing secrets.
 

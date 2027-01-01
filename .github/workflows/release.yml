@@ -15,16 +15,28 @@ concurrency:
 
 jobs:
   # Local reusable workflows run against this exact run's source, including
-  # when other independent workflows omit a push or a path-filtered change.
+  # when standalone workflows omit a push. On PRs all standalone validation
+  # workflows run unconditionally and this workflow adds only the signer test.
+  # Serialize main Gradle consumers to reduce dependency-repository bursts.
   sms:
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/sms-regression.yml
   quarantine:
+    if: github.event_name != 'pull_request'
+    needs: sms
     uses: ./.github/workflows/quarantine-regression.yml
   ios:
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ios-companion.yml
   security:
+    if: github.event_name != 'pull_request'
+    needs: quarantine
     uses: ./.github/workflows/security.yml
   unsigned:
+    needs: [sms, quarantine, security]
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' ||
+        (needs.sms.result == 'success' && needs.quarantine.result == 'success' && needs.security.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -50,7 +62,7 @@ jobs:
           python3 .github/ci/release_policy.py build-info app/build.gradle >> "$GITHUB_OUTPUT"
           echo "artifact=callguard-unsigned-release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Build unsigned Android release APK
-        run: ./gradlew --no-daemon --console=plain :app:assembleRelease
+        run: ./scripts/ci-gradle.sh --no-daemon --console=plain :app:assembleRelease
       - name: Verify release artifact and synthetic signer policy
         env:
           VERSION: ${{ steps.meta.outputs.version }}

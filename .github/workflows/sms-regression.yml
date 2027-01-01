@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Run Android framework and SMS policy regressions
-        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:compileDebugAndroidTestJavaWithJavac
+        run: ./scripts/ci-gradle.sh --no-daemon --console=plain :app:testDebugUnitTest :app:compileDebugAndroidTestJavaWithJavac
       - name: Run pinned host regression suites
         run: |
           ./scripts/fetch-dependency.sh

@@ -3,13 +3,6 @@ on:
   workflow_call:
   pull_request:
     branches: [main]
-    paths:
-      - 'app/src/main/java/dev/joseph/callguard/MessageStore.java'
-      - 'app/src/main/java/dev/joseph/callguard/InboxActivity.java'
-      - 'app/src/main/java/dev/joseph/callguard/SmsTransport.java'
-      - 'app/src/test/java/dev/joseph/callguard/QuarantineReleaseTest.java'
-      - 'app/src/androidTest/java/dev/joseph/callguard/DeviceChecks.java'
-      - '.github/workflows/quarantine-regression.yml'
 permissions:
   contents: read
 jobs:
@@ -29,7 +22,7 @@ jobs:
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
       - name: Compile and run Android unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./scripts/ci-gradle.sh --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Stage exact test APKs
         run: |
           mkdir -p "$RUNNER_TEMP/quarantine-apks"
