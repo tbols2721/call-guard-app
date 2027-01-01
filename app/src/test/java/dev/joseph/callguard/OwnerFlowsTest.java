@@ -739,6 +739,7 @@ public class OwnerFlowsTest {
         assertNull(label(a.getWindow(), "I blocked this sender"));
         submitPin(PIN);
         until(a::ownerPresent);
+        openRuleControls(a);
         press(a.getWindow(), "I blocked this sender");
         submitPin(PIN);
         until(() -> store.senderReport(NUMBER) == BlockStore.SenderReport.REPORTED_BLOCKED);
@@ -1054,7 +1055,8 @@ public class OwnerFlowsTest {
         shadowOf(Looper.getMainLooper()).idle();
         press(a.getWindow(), "Private rules");
         submitPin(PIN);
-        until(() -> label(a.getWindow(), "Protected person · " + NUMBER + ", " + second) != null);
+        until(() -> label(a.getWindow(), "Protected person") != null
+                && label(a.getWindow(), NUMBER + ", " + second) != null);
         press(a.getWindow(), "Lock now");
         assertFalse(a.ownerPresent());
         submitPin(PIN);
@@ -1247,13 +1249,15 @@ public class OwnerFlowsTest {
         assertNotNull(field(gate.getWindow(), "New app PIN, 6–12 digits"));
         assertTrue(new BlockStore(context).load().isEmpty());
         gate.getButton(-2).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse("Enrollment cancellation closes the auth dialog", gate.isShowing());
         assertTrue(new BlockStore(context).load().isEmpty());
-        // Reopen the same editor if it remains visible, otherwise start another add.
-        if (!editor.isShowing()) {
-            press(a.getWindow(), "Add number");
-            editor = dialog();
-            field(editor.getWindow(), "Phone number").setText(NUMBER);
-        }
+        assertTrue("Cancelled auth leaves the unsaved editor", editor.isShowing());
+        editor.dismiss();
+        shadowOf(Looper.getMainLooper()).idle();
+        press(a.getWindow(), "Add number");
+        editor = dialog();
+        field(editor.getWindow(), "Phone number").setText(NUMBER);
         editor.getButton(-1).performClick();
         gate = dialog();
         field(gate.getWindow(), "New app PIN, 6–12 digits").setText(PIN);
@@ -1265,6 +1269,8 @@ public class OwnerFlowsTest {
         gate = dialog();
         assertNotNull(field(gate.getWindow(), "App PIN"));
         gate.getButton(-2).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse("Private auth cancellation closes the dialog", gate.isShowing());
         assertNull(label(a.getWindow(), "Add private rule"));
         press(a.getWindow(), "Private rules");
         submitPin(PIN);
@@ -1286,7 +1292,10 @@ public class OwnerFlowsTest {
         submitPin("111111");
         until(() -> field(dialog().getWindow(), "App PIN").getError() != null);
         assertFalse(a.isStandardMode());
-        dialog().getButton(-2).performClick();
+        AlertDialog rejected = dialog();
+        rejected.getButton(-2).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse("Rejected mode change dialog closes", rejected.isShowing());
         press(a.getWindow(), "Use ordinary mode");
         submitPin(PIN);
         until(a::isStandardMode);
@@ -1316,7 +1325,9 @@ public class OwnerFlowsTest {
         MainActivity a = ctl.get();
         assertTrue(a.ownerPresent());
         field(a.getWindow(), "Search rules").setText("Private fixture");
-        assertNull(label(a.getWindow(), "Private fixture"));
+        assertNull(find(a.getWindow().getDecorView(), TextView.class,
+                v -> !(v instanceof EditText) && "Private fixture".contentEquals(v.getText())));
+        assertNotNull(label(a.getWindow(), "No matching rules."));
         press(a.getWindow(), "Private rules");
         submitPin(PIN);
         until(() -> label(a.getWindow(), "Private fixture") != null);
@@ -1354,7 +1365,11 @@ public class OwnerFlowsTest {
                 AlertDialog auth = dialog();
                 assertNotNull(field(auth.getWindow(), "App PIN"));
                 auth.getButton(-2).performClick();
-                if (editor.isShowing()) editor.dismiss();
+                shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(auth.isShowing());
+                assertTrue(editor.isShowing());
+                editor.dismiss();
+                shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(2, store.load().size());
                 assertTrue(BlockStore.find(store.load(), privateNumber).privateMessages);
                 assertNotNull(BlockStore.find(store.load(), visible));
